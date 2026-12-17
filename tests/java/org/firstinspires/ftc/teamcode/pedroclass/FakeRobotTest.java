@@ -219,6 +219,42 @@ public class FakeRobotTest {
         near("forwardLinear", FakeRobot.MOTOR_TAU, 0.05);
     }
 
+    @Test(timeout = 60_000) public void forwardBrakingCanBeSkippedWithAnEstimate() throws Exception {
+        Tune tune = TuneFileTest.through("Robot 2", Step.FORWARD_DECELERATION);
+        for (Step step : Step.values()) {
+            if (step.compareTo(Step.FORWARD_BRAKING) <= 0 || step == Step.LINE_TEST) continue;
+            java.util.Map<String, String> values = new java.util.HashMap<>(TuneFileTest.sample(step));
+            if (step == Step.FORWARD_KP) {
+                values.put("forwardPrimary", Double.toString(FakeRobot.MOTOR_TAU * 10.2 * 10.2 / FakeRobot.FORWARD_SPEED));
+                values.put("coast", Double.toString(1 / FakeRobot.FORWARD_SPEED));
+            }
+            tune.finish(step, values);
+        }
+        tune.save(temp.getRoot());
+        turnOn();
+        station.await("X = skip it and use an estimate", 2);
+        station.press('x');
+        station.await("ESTIMATE SAVED", 2);
+        assertTrue(robot.motorsOff());
+        assertTrue(saved().complete());
+        near("forwardLinear", FakeRobot.MOTOR_TAU, 0.001);
+    }
+
+    @Test public void brakingEstimateMatchesTheRealRobot() {
+        // Numbers the tuner measured on FTC-W3da. Its strafe braking was measured, so it checks the estimate.
+        double speed = 60.2655631320868;
+        Tune tune = TuneFileTest.through("Robot 2", Step.LINE_TEST);
+        tune.finish(Step.STRAFE_VELOCITY, java.util.Collections.singletonMap("strafeVelocity", Double.toString(speed)));
+        java.util.Map<String, String> kP = new java.util.HashMap<>();
+        kP.put("strafePrimary", "0.49674557212356385");
+        kP.put("strafeSecondary", "0.18353421561351208");
+        tune.finish(Step.STRAFE_KP, kP);
+        double measured = 0.19005731604246026 * speed + 0.00155741442150435 * speed * speed;
+        double linear = Double.parseDouble(org.firstinspires.ftc.teamcode.pedro.procedures.OfficialSteps
+                .estimateBraking(Step.STRAFE_BRAKING, tune).get("strafeLinear"));
+        assertEquals("inches to stop from full speed", measured, linear * speed, 1);
+    }
+
     @Test(timeout = 60_000) public void offsetsByHandMatchTheRobot() throws Exception {
         saveThrough(Step.PODS);
         turnOn();

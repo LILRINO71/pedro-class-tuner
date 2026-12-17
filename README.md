@@ -32,6 +32,10 @@ Use a full battery, gamepad 1 and a clear floor about 12 ft long and 8 ft wide. 
 
 At the end it drives a line and back to check the tune. After that, the TeleOp **Drive** drives the robot with the sticks.
 
+### Test holding still
+
+After step 14, pick the TeleOp **Hold Test**. Clear 3 ft on every side. Press Init, hold the robot still, press Play, then A. Push the frame 3 to 6 in and let go. It should come back to its spot. Keep fingers and feet off the wheels. It lets go if it is pushed more than 12 in. B or Stop lets go.
+
 ### Test the paths
 
 After the tune is complete, pick the TeleOp **Path Test**. Mark the robot's spot with tape and clear 5 ft ahead, 5 ft to the left and 3 ft on the other sides. Press Init, hold the robot still, press Play, then A. It drives forward, slides left, curves back while turning, and ends where it started. The screen says GOOD or BAD for each path. Also look at the tape: if the screen says GOOD but the robot is not on its spot, the pods or their offsets are wrong. B or Stop stops it.
@@ -79,6 +83,7 @@ The official page sends its numbers only after the last step. If the connection 
 | "NO TUNE YET" | Finish Pedro Tuner on this robot. |
 | A motor is missing from the list | Add it to the robot configuration on the Driver Station. |
 | "The robot configuration has no goBILDA Pinpoint" | Add it to the configuration on its I2C port. |
+| "more than 24 in past the test's ends" | The robot needs too much room to stop. Move it back to the start and use D-pad left for a shorter distance. Or do the kP step first, then press X on the braking step to use an estimate. The line test checks it. |
 | "The Pinpoint stopped answering" | Its cable dropped out. Push in both ends of the I2C cable and both pod cables. Keep them away from the motor wires and tape them down. Swap the cable if it happens again. |
 | "robot isn't moving, check motors and localizer" | A pod is off the floor or unplugged, or the battery is low. |
 | "More than 18 in off the path" | The robot slipped, hit something, or the tune is bad. Check the start position and the battery. |

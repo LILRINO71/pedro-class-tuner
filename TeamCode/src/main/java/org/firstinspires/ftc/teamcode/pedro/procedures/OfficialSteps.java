@@ -21,6 +21,8 @@ import java.util.function.Function;
 // The order and limits copy ForesightTuner.run() in Pedro-Pathing/Quickstart, commit d06a187.
 public final class OfficialSteps {
     private static final double DECELERATION_VELOCITY = 30;
+    // The official step uses full power. A fast robot then needs more than the 24 in it is allowed to stop in.
+    private static final double FORWARD_BRAKING_POWER = 0.65;
 
     private final HardwareMap hardwareMap;
     private final Telemetry telemetry;
@@ -81,9 +83,11 @@ public final class OfficialSteps {
                     @Override public void waitForStart() { }
                 }).runTuningOpMode()));
             case FORWARD_BRAKING:
-                return results(step, ready(new ForwardBraking(localizer, drivetrain, linear, quadratic, kP, Math.max(distance, 15)) {
+                ForwardBraking braking = new ForwardBraking(localizer, drivetrain, linear, quadratic, kP, Math.max(distance, 15)) {
                     @Override public void waitForStart() { }
-                }).runTuningOpMode());
+                };
+                braking.maxPower = FORWARD_BRAKING_POWER;
+                return results(step, ready(braking).runTuningOpMode());
             case STRAFE_BRAKING:
                 return results(step, ready(new StrafeBraking(localizer, drivetrain, linear, quadratic, kP, Math.max(distance, 15)) {
                     @Override public void waitForStart() { }
@@ -95,6 +99,20 @@ public final class OfficialSteps {
             default:
                 throw new IllegalArgumentException(step + " is not an official step.");
         }
+    }
+
+    // The kP step measures how fast the robot reacts to its motors (tau). With the motors braking, it needs
+    // about speed * tau inches to stop. The kP step saves tau * alpha^2 / top speed, so this works backwards.
+    public static Map<String, String> estimateBraking(Step step, Tune tune) {
+        double tau;
+        if (step == Step.FORWARD_BRAKING) {
+            double alpha = ForwardTranslational.ALPHA_LARGE;
+            tau = tune.number("forwardPrimary") / (alpha * alpha * tune.number("coast"));
+        } else {
+            double alpha = StrafeTranslational.ALPHA_LARGE;
+            tau = tune.number("strafePrimary") * tune.number("strafeVelocity") / (alpha * alpha);
+        }
+        return results(step, Arrays.asList(tau, 0.0));
     }
 
     public static Map<String, String> offsetsByHand(Pose position) {

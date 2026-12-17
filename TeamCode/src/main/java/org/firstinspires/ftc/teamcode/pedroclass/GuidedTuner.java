@@ -233,7 +233,8 @@ public class GuidedTuner extends LinearOpMode {
                 if (results == null || isStopRequested()) return;
                 tune.finish(step, results);
                 tune.save(folder());
-                StringBuilder numbers = new StringBuilder(step.title + ": DONE AND SAVED");
+                StringBuilder numbers = new StringBuilder(step.title
+                        + (choice == 'x' && step != Step.OFFSETS ? ": ESTIMATE SAVED" : ": DONE AND SAVED"));
                 for (String key : step.keys) numbers.append("\n   ").append(key).append(" = ").append(tune.get(key));
                 lastResult = numbers.toString();
                 RobotLog.ii("PedroClass", lastResult);
@@ -249,7 +250,9 @@ public class GuidedTuner extends LinearOpMode {
                 cutPower(true);
             }
             if (ask(step.title + " did not finish. Nothing from it was saved.", problem,
-                    "A = try again, B = list", 'a', 'b') == 'b') return;
+                    (problem.contains("past the test's ends") ? "It needed too much room to stop. Move it back to the start."
+                            + " Then use D-pad left for a shorter distance" + (canEstimate(step) ? " or X to skip it" : "") + ".\n" : "")
+                            + "A = try again, B = list", 'a', 'b') == 'b') return;
             lastResult = "";
             previous = null;
         }
@@ -281,6 +284,12 @@ public class GuidedTuner extends LinearOpMode {
         return ' ';
     }
 
+    // The braking numbers can be worked out from the kP step, so a braking step can be skipped after it.
+    private boolean canEstimate(Step step) {
+        return step == Step.FORWARD_BRAKING && tune.done(Step.FORWARD_KP)
+                || step == Step.STRAFE_BRAKING && tune.done(Step.STRAFE_KP) && tune.done(Step.STRAFE_VELOCITY);
+    }
+
     private char intro(Step step) {
         int shortest = step.defaultDistance() / 2;
         drainButtons();
@@ -302,7 +311,8 @@ public class GuidedTuner extends LinearOpMode {
                         : " New numbers will clear steps" + cleared + "."));
             }
             telemetry.addData("Battery", TunedRobot.batteryText(battery()));
-            telemetry.addLine("A = start, B = list" + (step == Step.OFFSETS ? ", X = turn it by hand instead" : ""));
+            telemetry.addLine("A = start, B = list" + (step == Step.OFFSETS ? ", X = turn it by hand instead" : "")
+                    + (canEstimate(step) ? ", X = skip it and use an estimate" : ""));
             if (step.movesByItself()) telemetry.addLine("A starts a 3 second countdown. B or Stop stops the robot.");
             telemetry.update();
 
@@ -310,7 +320,7 @@ public class GuidedTuner extends LinearOpMode {
             int i = step.ordinal();
             if (step.hasDistance && pressed == 'l') distances[i] = Math.max(shortest, distances[i] - 6);
             if (step.hasDistance && pressed == 'r') distances[i] = Math.min(72, distances[i] + 6);
-            if (pressed == 'a' || pressed == 'b' || (pressed == 'x' && step == Step.OFFSETS)) return pressed;
+            if (pressed == 'a' || pressed == 'b' || (pressed == 'x' && (step == Step.OFFSETS || canEstimate(step)))) return pressed;
         }
         return 'b';
     }
@@ -372,7 +382,9 @@ public class GuidedTuner extends LinearOpMode {
         if (step == Step.PODS) return pods();
         if (step == Step.DRIVE_CHECK) return driveCheck();
         if (step == Step.LINE_TEST) return lineTest();
-        if (choice == 'x') return offsetsByHand();
+        if (choice == 'x') {
+            return step == Step.OFFSETS ? offsetsByHand() : OfficialSteps.estimateBraking(step, tune);
+        }
 
         holdStill(step.title + ". It is about to move. B or Stop stops it.");
         return new OfficialSteps(hardwareMap, telemetry,

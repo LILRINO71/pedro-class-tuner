@@ -2,7 +2,11 @@
 
 ## Status
 
-First real run: December 17, 2026. Pedro Tuner saved every step except Forward braking (9) and the line test (15). The robot's log shows the Pinpoint's I2C connection failing in the middle of step 9 (`I2C_TIMEOUT_SDA_STUCK`) and once more a minute later. The SDK returns zeros for a failed read, which looked like a robot that jumped to 0, 0 and stopped. `SafeLocalizer` now keeps the last good position for up to 0.3 s and then stops the robot. Every failed step also writes its reason to the robot's log: `adb logcat -d | grep PedroClass`.
+First real run: December 17, 2026, on FTC-W3da. Pedro Tuner saved every step except Forward braking (9) and the line test (15).
+
+- Step 9 stopped with "more than 24 in past the test's ends". At the official full power this robot needs about 25 in to stop. The step now uses 65% power. After the kP step, X skips a braking step and saves an estimate (`OfficialSteps.estimateBraking`). For this robot's strafe braking, which was measured, the estimate is within 1 in at full speed.
+- The log also shows the Pinpoint's I2C connection failing twice (`I2C_TIMEOUT_SDA_STUCK`). The SDK returns zeros for a failed read, which looks like a robot that jumped to 0, 0 and stopped. `SafeLocalizer` keeps the last good position for up to 0.3 s and then stops the robot.
+- Every failed step writes its reason to the robot's log: `adb logcat -d | grep PedroClass`.
 
 The app builds, and the tests run the real OpModes against a pretend robot. A pretend robot has no wheel slip and no uneven floor. These were not seen on real hardware either:
 
