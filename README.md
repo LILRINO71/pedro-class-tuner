@@ -1,47 +1,83 @@
-# Pedro class tuner
+# Pedro class project
 
-Tune Pedro Pathing 3 from the Driver Station with a gamepad. The laptop only sends the code. Each student then drives their own path on the team's tune.
+A complete Android Studio project for the class robots. It finds the motors, tunes Pedro Pathing 3 from the Driver Station, saves the tune on the robot, and turns every student's Visualizer path into its own Autonomous. Nobody writes code.
 
-Needs mecanum wheels, a goBILDA Pinpoint and the [official Pedro 3 Quickstart](https://github.com/Pedro-Pathing/Quickstart). **Not tried on a real robot yet. Keep a hand on Stop.**
+Needs mecanum wheels, a goBILDA Pinpoint with 4-bar pods, and a robot configuration on the Control Hub. **Not tried on a real robot yet. Keep a hand on Stop.**
 
-## Install (once per laptop)
+**Who does what**
 
-1. Copy the `TeamCode` folder from the zip onto the Quickstart's `TeamCode` folder. Choose merge. It only adds files. If your Quickstart was downloaded before December 16, 2026, also follow `if-it-does-not-build/README.md`.
-2. Open `TeamCode/.../teamcode/pedroclass/RobotSetup.java`. Set the robot name, the motor names and the Pinpoint name. They must match the robot configuration. Everyone on the team uses the same copy.
-3. Send the code to the robot over USB.
+| Who | When | What |
+|---|---|---|
+| Uploader (one person per team) | Once, then when paths change | Puts the project on the robot |
+| Whole team | Once per robot | Runs the tuner |
+| Each student | Any time | Draws a path and sends the code to the uploader |
 
-## Tune (once per robot)
+## 1. Uploader: put the project on the robot
 
-1. On the Driver Station, run the TeleOp **Pedro Tuner** and use gamepad 1.
-2. Do the 15 steps in order. Each screen says where to put the robot and how much floor to clear. **A** starts a step. **B** or **Stop** stops it.
-3. Every finished step is saved on the robot, so you can stop and carry on later. Open a finished step to redo it. **Y** starts over.
-4. Use a full battery. Step 15 drives a line and back to check the tune.
+1. Unzip `pedro-class-project.zip`. In Android Studio choose **File > Open** and pick the `pedro-class-project` folder. Wait until the bar at the bottom stops. The first time needs internet.
+2. Connect the laptop to the Control Hub with a USB cable and turn the robot on.
+3. Press the green **Run** arrow (TeamCode). Wait for the robot to restart.
 
-## Share the tune
+All the students' paths on your team live together in this one project, on the uploader's laptop.
 
-Same robot: do nothing. The tune is on the robot, and every path uses it.
+## 2. Team: tune the robot
 
-Another laptop, or a robot that was wiped: in Android Studio open **View > Tool Windows > Device Explorer** with the robot on USB. Save `/sdcard/FIRST/pedro-tune/tune.txt` and send it to your team. To put it back, upload it to the same folder. Don't edit it, or the robot will call it damaged.
+Use a full battery, gamepad 1 and about 9 ft of clear floor. Keep one person on Stop.
 
-A tune only works on the robot it was made on. If the name in the file and the name in `RobotSetup.java` differ, the robot says so and ignores the file.
+1. On the Driver Station, pick the TeleOp **Pedro Tuner**, press Init, then Play.
+2. **Motors.** Put the robot on a box. It shows each motor in the robot's configuration. Hold A to spin it, pick which wheel turned, then say which way the top of the wheel moved.
+3. **Pods.** Put the robot on the floor. Push it forward 12 inches, then left 12 inches. Let go and stand clear.
+4. From here it runs by itself. It counts down before every move. It stops and waits for **A** only when you have to drive it, turn it, move it back or clear more floor. The screen says which.
+5. **B** or **Stop** stops the robot at any time. Finished steps are saved. Press Play again later and it carries on from there.
 
-To keep the tune in your code too, save `Constants.java` from the same folder over the one in `teamcode/pedro`. It is there after step 14. The saved file still wins unless you set `USE_SAVED_TUNE = false`.
+At the end it drives a line and back to check the tune. After that, the TeleOp **Drive** drives the robot with the sticks.
 
-## Add your own path
+## 3. Student: make your path
 
-1. In `pedroclass/paths`, copy `MyPath.java` and name the copy after yourself, like `PathSam`.
-2. Change the name in `@Autonomous`, delete `@Disabled`, and change the points. `ExamplePath.java` shows a line, a curve and a turn.
-3. Send the code. Pick your path under Autonomous. The screen shows which tune is used and how much floor to clear before you press Play.
+1. Open [visualizer.pedropathing.com](https://visualizer.pedropathing.com) and draw your path.
+2. Choose **Export Java code**. Set **Include** to **Full code**. Copy all of it.
+3. Paste it into a new Notepad file. Save it with your own name, like `Sam.txt`. The file name is what you will see on the Driver Station. Send it to the uploader.
+4. The uploader puts it in the project's `TeamCode/students` folder and presses **Run** again. Don't change anything in the code. The project gives each path its own name.
+5. On the Driver Station, pick your name under Autonomous. Press Init.
+6. Put the robot at the start position on the screen, facing the right way. Hold it still, clear the floor, then press Play.
+
+**One bad paste stops the whole team's build.** The error names the file, like `Student_Sam.java`. Take that file out of `students`, press Run again, and paste it again later.
+
+**The other way: send the project file.** Choose **Export project as PP JSON** and send the `.pp.json` file instead. Name it after yourself. It goes in the same folder. A bad file does not stop the build: only that Autonomous refuses to move, and it says why. Use one way or the other, not both.
+
+The two ways treat waits differently. The Java export leaves waits out. The project file keeps them, including "Wait after the path".
+
+## Where the tune is
+
+The tune is saved on the robot, in `FIRST/pedro-tune/tune.txt`. That is the same folder where the robot keeps its configuration. Any laptop that sends this project to that robot uses it, and sending the project again does not touch it.
+
+These things lose it:
+
+- **Y** (start over) in Pedro Tuner. The old file is kept as `old-tune.txt`.
+- Deleting the `FIRST/pedro-tune` folder, or wiping or resetting the Control Hub.
+- Swapping the Control Hub. The tune stays on the old one.
+
+Renaming the Control Hub does not lose it, but paths stop using it. Open Pedro Tuner and press A to keep it.
+
+For a backup, open **View > Tool Windows > Device Explorer** in Android Studio with the robot on USB and save `/sdcard/FIRST/pedro-tune/tune.txt`. Don't edit it. Each robot needs its own tune.
+
+## Why not the official tuning page?
+
+The official page sends its numbers only after the last step. If the connection drops before that, the robot cancels the whole run and every number is lost. This project runs the same official tuning steps, but on the Driver Station, and saves after each one.
 
 ## Fix common problems
 
 | Problem | Fix |
 |---|---|
-| The code does not build and mentions `AutoOffsets` or `ForesightTuner` | Your Quickstart is too old. See `if-it-does-not-build`. |
-| "First set ROBOT_NAME" | Fill in `RobotSetup.java` and send the code again. |
-| A motor or the Pinpoint is not found | The name in `RobotSetup.java` does not match the robot configuration. |
-| The wrong wheel spins in step 1 | Two motor names or cables are swapped. |
-| "robot isn't moving, check motors and localizer" | A pod is not touching the floor or is unplugged, or the battery is low. |
-| A path says "NO TUNE YET" | Finish steps 1 to 14, or check the robot name. |
-| The robot misses the end of its path | Charge the battery, put it exactly on its start spot, then redo steps 11 to 14. |
-| The tune is damaged | The robot uses its backup, one step older. If both are bad, start a new tune or upload a good `tune.txt`. |
+| The build fails and names `Student_...` | That file is a bad paste. Take it out of `TeamCode/students`. |
+| Your Auto says it is not a full Java export | Set Include to "Full code" and export again. |
+| Your Auto is called "Sam (2)" | Two files have the same name. Rename or delete one. |
+| "NO TUNE YET" | Finish Pedro Tuner on this robot. |
+| A motor is missing from the list | Add it to the robot configuration on the Driver Station. |
+| "The robot configuration has no goBILDA Pinpoint" | Add it to the configuration on its I2C port. |
+| "robot isn't moving, check motors and localizer" | A pod is off the floor or unplugged, or the battery is low. |
+| "More than 18 in off the path" | The robot slipped, hit something, or the tune is bad. Check the start position and the battery. |
+| The motors or the configuration changed | In Pedro Tuner, press B, pick step 1 and do it again. |
+| It misses the end of the path | Charge the battery and redo the braking and kP steps. |
+
+Swingarm pods: change `POD_TYPE` in `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedroclass/RobotSetup.java`. It is the only setting in code.

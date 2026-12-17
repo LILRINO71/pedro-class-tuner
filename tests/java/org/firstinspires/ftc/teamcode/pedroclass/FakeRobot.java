@@ -30,6 +30,12 @@ class FakeRobot {
             Object device = devices.get(name);
             return type.isInstance(device) ? type.cast(device) : null;
         }
+
+        @Override public java.util.SortedSet<String> getAllNames(Class<? extends com.qualcomm.robotcore.hardware.HardwareDevice> type) {
+            java.util.SortedSet<String> names = new java.util.TreeSet<>();
+            for (Map.Entry<String, Object> device : devices.entrySet()) if (type.isInstance(device.getValue())) names.add(device.getKey());
+            return names;
+        }
     };
     final double[] power = new double[4];
     final Direction[] direction = {Direction.FORWARD, Direction.FORWARD, Direction.FORWARD, Direction.FORWARD};
@@ -41,7 +47,17 @@ class FakeRobot {
     private long last = System.nanoTime();
     private FakePods pods;
 
-    FakeRobot(String... names) {
+    static final String[] NAMES = {"leftFront", "rightFront", "leftBack", "rightBack"};
+    volatile double armPower;
+
+    FakeRobot() {
+        String[] names = NAMES;
+        devices.put("arm", Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{DcMotorEx.class}, (proxy, method, args) -> {
+            if (method.getName().equals("setPower")) armPower = (Double) args[0];
+            if (method.getName().equals("hashCode")) return 50;
+            if (method.getName().equals("equals")) return proxy == args[0];
+            return method.getReturnType() == String.class ? "fake" : null;
+        }));
         for (int i = 0; i < 4; i++) {
             int wheel = i;
             devices.put(names[i], Proxy.newProxyInstance(getClass().getClassLoader(),
@@ -70,7 +86,7 @@ class FakeRobot {
     }
 
     synchronized boolean motorsOff() {
-        return power[0] == 0 && power[1] == 0 && power[2] == 0 && power[3] == 0;
+        return armPower == 0 && power[0] == 0 && power[1] == 0 && power[2] == 0 && power[3] == 0;
     }
 
     /** Pushes the robot by hand. */

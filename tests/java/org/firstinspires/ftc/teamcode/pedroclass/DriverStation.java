@@ -39,6 +39,8 @@ class DriverStation {
         this.robot = robot;
         opMode = new GuidedTuner() {
             @Override protected File folder() { return folder; }
+            @Override protected String robotName() { return "Robot 2"; }
+            @Override protected java.util.Collection<String> pinpointNames() { return java.util.Collections.singleton("pinpoint"); }
             @Override protected String pinpointStatus() { return "READY"; }
             @Override protected Localizer makeLocalizer(boolean useDirections, boolean useOffsets) {
                 Tune tune = tune();
@@ -73,6 +75,10 @@ class DriverStation {
     }
 
     private void set(String field, boolean value) throws Exception {
+        setFlag(opMode, field, value);
+    }
+
+    static void setFlag(com.qualcomm.robotcore.eventloop.opmode.OpMode opMode, String field, boolean value) throws Exception {
         Field f = Class.forName("com.qualcomm.robotcore.eventloop.opmode.OpModeInternal").getDeclaredField(field);
         f.setAccessible(true);
         f.set(opMode, value);
@@ -123,54 +129,85 @@ class DriverStation {
         if (crash != null) throw new AssertionError("OpMode crashed on Stop", crash);
     }
 
-    /** Opens the highlighted step and does what a careful student would do. Returns when it is saved. */
-    void doStep(Step step) throws Exception {
-        await("> " + (step.ordinal() + 1) + ". ", 2);
-        press('a');
-        await("STEP " + (step.ordinal() + 1) + " of", 2);
-        press('a');
-        switch (step) {
-            case MOTORS:
-                for (int i = 0; i < 4; i++) {
-                    await("Wheel " + (i + 1) + " of 4", 2);
-                    hold('a', true);
-                    Thread.sleep(80);
-                    if (Math.abs(robot.power[i]) != 0.3) throw new AssertionError("Wheel " + i + " did not spin");
-                    hold('a', false);
-                    Thread.sleep(80);
-                    if (!robot.motorsOff()) throw new AssertionError("Wheel kept spinning after A was released");
-                    press(FakeRobot.WHEEL_DIRECTIONS[i].name().equals("FORWARD") ? 'u' : 'd');
-                }
-                break;
-            case PODS:
-                await("FORWARD about 12", 4);
-                robot.push(12, 0, 0);
-                press('a');
-                await("LEFT about 12", 4);
-                robot.push(0, 12, 0);
-                press('a');
-                break;
-            case DRIVE_CHECK:
-                await("Do these in order", 4);
-                pad.left_stick_y = -1;
-                send();
-                await("DONE Left stick up", 4);
-                pad.left_stick_y = 0;
-                pad.left_stick_x = -1;
-                send();
-                await("DONE Left stick left", 4);
-                pad.left_stick_x = 0;
-                pad.right_stick_x = -1;
-                send();
-                await("A = all good", 4);
-                pad.right_stick_x = 0;
-                send();
-                press('a');
-                break;
-            default:
+    private static final String[] WHEELS = {"FRONT LEFT", "FRONT RIGHT", "BACK LEFT", "BACK RIGHT"};
+
+    private void findMotors() throws Exception {
+        String[] sorted = {"arm", "leftBack", "leftFront", "rightBack", "rightFront"};
+        for (int n = 0; n < sorted.length; n++) {
+            await("Motor " + (n + 1) + " of 5: \"" + sorted[n] + "\"", 2);
+            if (!robot.motorsOff()) throw new AssertionError("It spun before A was held");
+            hold('a', true);
+            Thread.sleep(80);
+            int wheel = java.util.Arrays.asList(FakeRobot.NAMES).indexOf(sorted[n]);
+            if (Math.abs(wheel < 0 ? robot.armPower : robot.power[wheel]) != 0.3) throw new AssertionError(sorted[n] + " did not spin");
+            hold('a', false);
+            Thread.sleep(80);
+            if (!robot.motorsOff()) throw new AssertionError("It kept spinning after A was released");
+            if (wheel < 0) {
+                press('x');
+                continue;
+            }
+            for (int i = 0; i < 4 && !screen.contains("> " + WHEELS[wheel] + " <"); i++) press('r');
+            press(FakeRobot.WHEEL_DIRECTIONS[wheel].name().equals("FORWARD") ? 'u' : 'd');
         }
-        await("DONE AND SAVED", step.timeoutSeconds + 5);
-        if (!robot.motorsOff()) throw new AssertionError("Motors still on after " + step);
+    }
+
+    void pushPods() throws Exception {
+        await("FORWARD about 12", 4);
+        robot.push(12, 0, 0);
         press('a');
+        await("LEFT about 12", 4);
+        robot.push(0, 12, 0);
+        press('a');
+    }
+
+    /** Does what a careful student would do. Returns true if the tuner waited for a button before this step. */
+    boolean doStep(Step step, java.util.function.BooleanSupplier saved) throws Exception {
+        String paused = "STEP " + (step.ordinal() + 1) + " of";
+        String alone = step == Step.DRIVE_CHECK ? "Do these in order" : "IN 5\nStep " + (step.ordinal() + 1) + ": ";
+        long end = System.nanoTime() + 5_000_000_000L;
+        while (!screen.contains(paused) && !screen.contains(alone)) {
+            if (System.nanoTime() > end) throw new AssertionError("Never got to " + step + ". Screen:\n" + screen);
+            Thread.sleep(5);
+        }
+        boolean waited = screen.contains(paused);
+        if (!robot.motorsOff()) throw new AssertionError("Motors on before " + step);
+        if (waited) {
+            Thread.sleep(60);
+            press('a');
+        }
+        if (step.movesByItself()) {
+            long start = System.nanoTime();
+            while (robot.motorsOff()) Thread.sleep(5);
+            double seconds = (System.nanoTime() - start) / 1e9;
+            if (seconds < (waited ? 2.8 : 4.8)) throw new AssertionError("The countdown was only " + seconds + " s");
+        }
+        if (step == Step.MOTORS) findMotors();
+        if (step == Step.PODS) pushPods();
+        if (step == Step.DRIVE_CHECK) {
+            await("Do these in order", 4);
+            pad.left_stick_y = -1;
+            send();
+            await("DONE Left stick up", 4);
+            pad.left_stick_y = 0;
+            pad.left_stick_x = -1;
+            send();
+            await("DONE Left stick left", 4);
+            pad.left_stick_x = 0;
+            pad.right_stick_x = -1;
+            send();
+            await("A = all good", 4);
+            pad.right_stick_x = 0;
+            send();
+            press('a');
+        }
+        end = System.nanoTime() + (long) ((step.timeoutSeconds + 5) * 1e9);
+        while (!saved.getAsBoolean()) {
+            if (crash != null) throw new AssertionError("OpMode crashed", crash);
+            if (System.nanoTime() > end || screen.contains("did not finish")) throw new AssertionError(step + " failed. Screen:\n" + screen);
+            Thread.sleep(20);
+        }
+        if (!robot.motorsOff()) throw new AssertionError("Motors still on after " + step);
+        return waited;
     }
 }

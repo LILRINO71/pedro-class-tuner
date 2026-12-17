@@ -20,13 +20,17 @@ import org.firstinspires.ftc.teamcode.pedro.procedures.OfficialSteps;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 import static com.pedropathing.api.Paths.line;
 
-// Nothing here needs changing. The settings are in RobotSetup.java.
+// Nothing here needs changing.
 @TeleOp(name = "Pedro Tuner", group = "Pedro class")
 public class GuidedTuner extends LinearOpMode {
     private static final double SPIN_POWER = 0.3;
@@ -34,81 +38,128 @@ public class GuidedTuner extends LinearOpMode {
 
     private final int[] distances = new int[Step.values().length];
     private Tune tune;
+    private Localizer stepLocalizer;
+    private String lastResult = "";
 
     protected File folder() {
         return TunedRobot.folder();
+    }
+
+    protected String robotName() {
+        return TunedRobot.robotName();
     }
 
     protected double battery() {
         return TunedRobot.battery(hardwareMap);
     }
 
-    protected Drivetrain makeDrivetrain() {
-        return new Mecanum(hardwareMap, tune.mecanumConfig());
+    protected Collection<String> motorNames() {
+        return hardwareMap.getAllNames(DcMotor.class);
+    }
+
+    protected Collection<String> pinpointNames() {
+        return hardwareMap.getAllNames(GoBildaPinpointDriver.class);
     }
 
     protected Localizer makeLocalizer(boolean useDirections, boolean useOffsets) {
-        return new PinpointLocalizer(hardwareMap, tune.pinpointConfig(useDirections, useOffsets));
+        return new PinpointLocalizer(hardwareMap, tune.pinpointConfig(pinpointName(), useDirections, useOffsets));
     }
 
     protected String pinpointStatus() {
-        return String.valueOf(hardwareMap.get(GoBildaPinpointDriver.class, RobotSetup.PINPOINT).getDeviceStatus());
+        return String.valueOf(hardwareMap.get(GoBildaPinpointDriver.class, pinpointName()).getDeviceStatus());
     }
 
-    protected void spinMotor(int index, double power) {
-        DcMotor motor = hardwareMap.get(DcMotor.class, motorNames()[index]);
+    private String pinpointName() {
+        Collection<String> names = pinpointNames();
+        if (names.size() == 1) return names.iterator().next();
+        throw new IllegalStateException(names.isEmpty()
+                ? "The robot configuration has no goBILDA Pinpoint. Add it on the I2C port it is plugged into."
+                : "The robot configuration has more than one Pinpoint: " + names + ". Keep only the real one.");
+    }
+
+    private Drivetrain makeDrivetrain() {
+        return new Mecanum(hardwareMap, tune.mecanumConfig());
+    }
+
+    private void spinMotor(String name, double power) {
+        DcMotor motor = hardwareMap.get(DcMotor.class, name);
         motor.setDirection(DcMotorSimple.Direction.FORWARD);
         motor.setPower(power);
     }
 
-    protected void cutPower(boolean brake) {
+    private void cutPower(boolean brake) {
         for (String name : motorNames()) {
-            DcMotor motor = hardwareMap.tryGet(DcMotor.class, name);
-            if (motor == null) continue;
-            motor.setZeroPowerBehavior(brake ? DcMotor.ZeroPowerBehavior.BRAKE : DcMotor.ZeroPowerBehavior.FLOAT);
+            DcMotor motor = hardwareMap.get(DcMotor.class, name);
+            if (tune.done(Step.MOTORS) && isWheel(name)) {
+                motor.setZeroPowerBehavior(brake ? DcMotor.ZeroPowerBehavior.BRAKE : DcMotor.ZeroPowerBehavior.FLOAT);
+            }
             motor.setPower(0);
         }
     }
 
-    private static String[] motorNames() {
-        return new String[]{RobotSetup.FRONT_LEFT, RobotSetup.FRONT_RIGHT, RobotSetup.BACK_LEFT, RobotSetup.BACK_RIGHT};
+    private boolean isWheel(String name) {
+        for (String wheel : WHEELS) if (tune.get(key(wheel) + "Name").equals(name)) return true;
+        return false;
+    }
+
+    private static String key(String wheel) {
+        switch (wheel) {
+            case "FRONT LEFT":
+                return "frontLeft";
+            case "FRONT RIGHT":
+                return "frontRight";
+            case "BACK LEFT":
+                return "backLeft";
+            default:
+                return "backRight";
+        }
     }
 
     @Override
     public void runOpMode() throws InterruptedException {
         for (Step step : Step.values()) distances[step.ordinal()] = step.defaultDistance();
 
-        boolean named = !RobotSetup.ROBOT_NAME.trim().isEmpty() && !RobotSetup.ROBOT_NAME.equals("CHANGE ME");
-        Tune.Loaded saved = Tune.load(folder(), RobotSetup.ROBOT_NAME);
-        telemetry.addLine("PEDRO TUNER for " + RobotSetup.ROBOT_NAME);
-        telemetry.addLine(named ? saved.message : "First set ROBOT_NAME in RobotSetup.java and send the code again.");
+        Tune.Loaded saved = Tune.load(folder(), robotName());
+        telemetry.addLine("PEDRO TUNER for " + robotName());
+        telemetry.addLine(saved.message);
         telemetry.addData("Battery", TunedRobot.batteryText(battery()));
-        telemetry.addLine("Use gamepad 1. Press Play. Nothing moves until you press A on a step.");
+        telemetry.addLine("Use gamepad 1. Press Play. It goes from step to step and counts down before it moves.");
+        telemetry.addLine("B or Stop stops it at any time.");
         telemetry.update();
         waitForStart();
-        if (!named || isStopRequested()) return;
+        if (isStopRequested()) return;
 
         try {
-            if (saved.status == Tune.Status.OK) {
-                tune = saved.tune;
-            } else {
-                if (saved.status != Tune.Status.NONE) {
-                    ask(saved.message, "To keep it, press Stop now.",
-                            "X = start a new tune (the old file is renamed old-tune.txt)", 'x');
-                    if (isStopRequested()) return;
-                    Tune.setAside(folder());
-                }
-                tune = new Tune(RobotSetup.ROBOT_NAME);
-            }
+            tune = saved.status == Tune.Status.OK ? saved.tune : replacement(saved);
+            if (tune == null) return;
+            if (!tune.complete() || !tune.done(Step.LINE_TEST)) runFrom(firstUnfinished());
             menu();
         } catch (IOException e) {
             ask("COULD NOT SAVE: " + e.getMessage(), "Restart the robot and try again.", "Press Stop.");
         }
     }
 
+    private Tune replacement(Tune.Loaded saved) throws IOException {
+        if (saved.status == Tune.Status.OTHER_ROBOT) {
+            char choice = ask(saved.message, "A = this is the same robot with a new name. Keep the tune.",
+                    "X = it is another robot. Start a new tune (the old file is renamed old-tune.txt)", 'a', 'x');
+            if (choice == 'a') {
+                Tune renamed = saved.tune.renamed(robotName());
+                renamed.save(folder());
+                return renamed;
+            }
+        } else if (saved.status == Tune.Status.DAMAGED) {
+            ask(saved.message, "To keep it, press Stop now.",
+                    "X = start a new tune (the old file is renamed old-tune.txt)", 'x');
+        }
+        if (isStopRequested()) return null;
+        if (saved.status != Tune.Status.NONE) Tune.setAside(folder());
+        return new Tune(robotName());
+    }
+
     private void menu() throws InterruptedException, IOException {
         Step[] steps = Step.values();
-        int cursor = firstUnfinished();
+        int cursor = firstUnfinished().ordinal();
         drainButtons();
         while (!isStopRequested()) {
             telemetry.addLine("PEDRO TUNER for " + tune.robot);
@@ -117,10 +168,10 @@ public class GuidedTuner extends LinearOpMode {
                         + (tune.done(step) ? "  DONE" : ""));
             }
             if (!tune.complete()) telemetry.addLine("Every finished step is saved.");
-            else telemetry.addLine(RobotSetup.USE_SAVED_TUNE ? "TUNE COMPLETE. Your paths use this saved file."
-                    : "TUNE COMPLETE, but USE_SAVED_TUNE is false, so paths use Constants.java.");
+            else telemetry.addLine(RobotSetup.USE_SAVED_TUNE ? "TUNE COMPLETE. Every path in the app uses it."
+                    : "TUNE COMPLETE, but USE_SAVED_TUNE is false, so paths use pedro/Constants.java.");
             telemetry.addData("Battery", TunedRobot.batteryText(battery()));
-            telemetry.addLine("D-pad = move, A = open, X = show Java, Y = start over");
+            telemetry.addLine("D-pad = move, A = run from here, X = show Java, Y = start over");
             telemetry.update();
 
             switch (button()) {
@@ -131,8 +182,8 @@ public class GuidedTuner extends LinearOpMode {
                     cursor = (cursor + 1) % steps.length;
                     break;
                 case 'a':
-                    open(steps[cursor]);
-                    cursor = firstUnfinished();
+                    runFrom(steps[cursor]);
+                    cursor = firstUnfinished().ordinal();
                     drainButtons();
                     break;
                 case 'x':
@@ -143,7 +194,7 @@ public class GuidedTuner extends LinearOpMode {
                     if (ask("Start over? This clears every step.", "The old file is kept as old-tune.txt.",
                             "X = yes, B = no", 'x', 'b') == 'x') {
                         Tune.setAside(folder());
-                        tune = new Tune(RobotSetup.ROBOT_NAME);
+                        tune = new Tune(robotName());
                         cursor = 0;
                     }
                     break;
@@ -152,32 +203,43 @@ public class GuidedTuner extends LinearOpMode {
         }
     }
 
-    private int firstUnfinished() {
-        for (Step step : Step.values()) if (!tune.done(step)) return step.ordinal();
-        return Step.LINE_TEST.ordinal();
+    private Step firstUnfinished() {
+        for (Step step : Step.values()) if (!tune.done(step)) return step;
+        return Step.LINE_TEST;
     }
 
-    private void open(Step step) throws InterruptedException, IOException {
+    private void runFrom(Step step) throws InterruptedException, IOException {
         Step missing = step.missing(tune);
         if (missing != null) {
             ask(step.title + " can't run yet.", "First finish step " + (missing.ordinal() + 1) + ": " + missing.title + ".",
                     "B = back", 'b');
             return;
         }
+        lastResult = "";
+        Step previous = null;
         while (!isStopRequested()) {
-            char choice = intro(step);
-            if (choice == 'b') return;
+            char choice = previous != null && step.canFollow(previous, robotIsBack()) ? countdown(step, 5) : ' ';
+            while (choice == ' ') {
+                choice = intro(step);
+                if (choice == 'b') return;
+                if (choice == 'a') choice = countdown(step, 3);
+            }
+
             String problem;
             try {
+                stepLocalizer = null;
                 Map<String, String> results = run(step, choice);
+                cutPower(true);
                 if (results == null || isStopRequested()) return;
                 tune.finish(step, results);
                 tune.save(folder());
-                cutPower(true);
-                StringBuilder numbers = new StringBuilder();
-                for (String key : step.keys) numbers.append(key).append(" = ").append(tune.get(key)).append("\n");
-                ask(step.title + ": DONE AND SAVED", numbers.toString().trim(), "A = continue", 'a');
-                return;
+                StringBuilder numbers = new StringBuilder(step.title + ": DONE AND SAVED");
+                for (String key : step.keys) numbers.append("\n   ").append(key).append(" = ").append(tune.get(key));
+                lastResult = numbers.toString();
+                if (tune.done(Step.LINE_TEST)) return;
+                previous = step;
+                step = firstUnfinished();
+                continue;
             } catch (RuntimeException e) {
                 if (isStopRequested()) return;
                 problem = e.getMessage() == null ? e.toString() : e.getMessage();
@@ -186,13 +248,43 @@ public class GuidedTuner extends LinearOpMode {
             }
             if (ask(step.title + " did not finish. Nothing from it was saved.", problem,
                     "A = try again, B = list", 'a', 'b') == 'b') return;
+            lastResult = "";
+            previous = null;
         }
+    }
+
+    private boolean robotIsBack() {
+        if (stepLocalizer == null) return false;
+        sleep(500);
+        stepLocalizer.update();
+        Pose pose = stepLocalizer.pose();
+        return Math.hypot(pose.x(), pose.y()) < 6 && Math.abs(signedDegrees(pose)) < 10;
+    }
+
+    // Gives 'a' to go, or ' ' if B was pressed.
+    private char countdown(Step step, int seconds) {
+        drainButtons();
+        if (!step.movesByItself()) return 'a';
+        ElapsedTime timer = new ElapsedTime();
+        while (!isStopRequested()) {
+            int left = seconds - (int) timer.seconds();
+            if (left <= 0) return 'a';
+            telemetry.addLine("STAND CLEAR. IT MOVES BY ITSELF IN " + left);
+            telemetry.addLine("Step " + (step.ordinal() + 1) + ": " + step.title + ". " + step.where);
+            telemetry.addLine("Clear floor: " + step.floor);
+            telemetry.addLine("B = wait");
+            if (!lastResult.isEmpty()) telemetry.addLine(lastResult);
+            telemetry.update();
+            if (button() == 'b') return ' ';
+        }
+        return ' ';
     }
 
     private char intro(Step step) {
         int shortest = step.defaultDistance() / 2;
         drainButtons();
         while (!isStopRequested()) {
+            if (!lastResult.isEmpty()) telemetry.addLine(lastResult);
             telemetry.addLine("STEP " + (step.ordinal() + 1) + " of " + Step.values().length + ": " + step.title);
             telemetry.addLine(step.where);
             telemetry.addLine("Clear floor: " + step.floor);
@@ -209,10 +301,8 @@ public class GuidedTuner extends LinearOpMode {
                         : " New numbers will clear steps" + cleared + "."));
             }
             telemetry.addData("Battery", TunedRobot.batteryText(battery()));
-            telemetry.addLine("A = start, B = back" + (step == Step.OFFSETS ? ", X = turn it by hand instead" : ""));
-            if (step.timeoutSeconds > 0 && step != Step.DRIVE_CHECK) {
-                telemetry.addLine("It moves about 2 seconds after A. B or Stop stops it.");
-            }
+            telemetry.addLine("A = start, B = list" + (step == Step.OFFSETS ? ", X = turn it by hand instead" : ""));
+            if (step.movesByItself()) telemetry.addLine("A starts a 3 second countdown. B or Stop stops the robot.");
             telemetry.update();
 
             char pressed = button();
@@ -283,9 +373,9 @@ public class GuidedTuner extends LinearOpMode {
         if (step == Step.LINE_TEST) return lineTest();
         if (choice == 'x') return offsetsByHand();
 
-        holdStill(step.title + " starts in about 2 seconds. B or Stop stops it.");
+        holdStill(step.title + ". It is about to move. B or Stop stops it.");
         return new OfficialSteps(hardwareMap, telemetry,
-                h -> makeLocalizer(true, step != Step.OFFSETS), h -> safeDrive(step))
+                h -> stepLocalizer = makeLocalizer(true, step != Step.OFFSETS), h -> safeDrive(step))
                 .run(step, tune, distances[step.ordinal()]);
     }
 
@@ -312,43 +402,60 @@ public class GuidedTuner extends LinearOpMode {
 
     private Map<String, String> motors() {
         Map<String, String> results = new HashMap<>();
-        for (int i = 0; i < WHEELS.length; i++) {
-            String key = Step.MOTORS.keys[i];
+        List<String> wheels = new ArrayList<>(Arrays.asList(WHEELS));
+        Collection<String> names = motorNames();
+        if (names.size() < 4) {
+            throw new IllegalStateException("The robot configuration has " + names.size() + " motors: " + names
+                    + ". It needs 4 drive motors.");
+        }
+        int number = 0;
+        for (String name : names) {
+            number++;
+            if (wheels.isEmpty()) break;
             boolean spun = false;
+            boolean answered = false;
+            int pick = 0;
+            while (gamepad1.a && !isStopRequested()) sleep(20);
             drainButtons();
-            while (!results.containsKey(key)) {
+            while (!answered) {
                 if (isStopRequested()) return null;
                 spun |= gamepad1.a;
-                spinMotor(i, gamepad1.a ? SPIN_POWER : 0);
-                telemetry.addLine("Wheel " + (i + 1) + " of 4: " + WHEELS[i] + " (named \"" + motorNames()[i] + "\")");
-                telemetry.addLine("Hold A to spin it. Watch the TOP of the wheel.");
-                telemetry.addLine("D-pad up = the top moves toward the FRONT of the robot");
-                telemetry.addLine("D-pad down = the top moves toward the BACK");
-                telemetry.addLine("X = a different wheel spun, or nothing spun");
-                telemetry.addLine("B = back to the list");
+                spinMotor(name, gamepad1.a ? SPIN_POWER : 0);
+                telemetry.addLine("Motor " + number + " of " + names.size() + ": \"" + name + "\"");
+                telemetry.addLine("1. Hold A to spin it. Keep hands away. Watch which wheel turns.");
+                telemetry.addLine("2. D-pad left/right until this says the wheel that turned:  > " + wheels.get(pick) + " <");
+                telemetry.addLine("3. Watch the TOP of that wheel while you hold A.");
+                telemetry.addLine("   D-pad UP = the top moves toward the FRONT of the robot");
+                telemetry.addLine("   D-pad DOWN = the top moves toward the BACK");
+                telemetry.addLine("X = not a drive wheel, or nothing turned.   B = list");
                 telemetry.update();
                 char pressed = button();
                 if (pressed == 'b') return null;
-                if (pressed == 'x') {
-                    throw new IllegalStateException("Fix the " + WHEELS[i] + " motor. The code calls it \"" + motorNames()[i]
-                            + "\". Check its port in the robot configuration and its cables.");
+                if (pressed == 'l') pick = (pick + wheels.size() - 1) % wheels.size();
+                if (pressed == 'r') pick = (pick + 1) % wheels.size();
+                answered = spun && (pressed == 'u' || pressed == 'd' || pressed == 'x');
+                if (answered && pressed != 'x') {
+                    String wheel = key(wheels.remove(pick));
+                    results.put(wheel + "Name", name);
+                    results.put(wheel + "Direction", pressed == 'u' ? "FORWARD" : "REVERSE");
                 }
-                if (spun && pressed == 'u') results.put(key, "FORWARD");
-                if (spun && pressed == 'd') results.put(key, "REVERSE");
             }
-            spinMotor(i, 0);
+            spinMotor(name, 0);
         }
-        return results;
+        if (wheels.isEmpty()) return results;
+        throw new IllegalStateException("No motor was picked for " + wheels
+                + ". Check its cables and its port in the robot configuration, then do this step again.");
     }
 
     private Map<String, String> pods() {
         Pose forward = push(false, "Push the robot FORWARD about 12 inches, then press A.");
         if (forward == null) return null;
         checkPod("forward", "X", forward.x(), forward.y());
-        Pose left = push(false, "Push the robot straight LEFT about 12 inches, then press A.");
+        Pose left = push(false, "Push the robot straight LEFT about 12 inches, leave 2 ft clear on every side, then press A.");
         if (left == null) return null;
         checkPod("sideways", "Y", left.y(), left.x());
         Map<String, String> results = new HashMap<>();
+        results.put("pinpointName", pinpointName());
         results.put("xPodDirection", forward.x() < 0 ? "REVERSED" : "FORWARD");
         results.put("yPodDirection", left.y() < 0 ? "REVERSED" : "FORWARD");
         return results;
@@ -427,7 +534,7 @@ public class GuidedTuner extends LinearOpMode {
             telemetry.addLine((left ? "DONE " : "2. ") + "Left stick left, over 1 ft. It slides left and Y goes UP.");
             telemetry.addLine((turn ? "DONE " : "3. ") + "Right stick left, 90 degrees. It turns left and heading goes UP.");
             showPose(pose);
-            telemetry.addLine(turn ? "A = all good" : "Wrong way? B = list. Wheels wrong: redo step 1. Numbers wrong: redo step 2.");
+            telemetry.addLine(turn ? "Park with 2 ft clear on every side, let go, then A = all good. It spins next." : "Wrong way? B = list. Wheels wrong: redo step 1. Numbers wrong: redo step 2.");
             telemetry.update();
             char pressed = button();
             if (pressed == 'b') return null;
@@ -444,6 +551,7 @@ public class GuidedTuner extends LinearOpMode {
         holdStill("Then it drives. B or Stop stops it.");
         Localizer localizer = makeLocalizer(true, true);
         sleep(1000);
+        stepLocalizer = localizer;
         Follower follower = new Follower(localizer, safeDrive(Step.LINE_TEST), new Foresight(tune.foresightConfig()));
         OfficialSteps.zeroPose(localizer);
         Pose far = new Pose(48, 0, 0);
@@ -462,7 +570,7 @@ public class GuidedTuner extends LinearOpMode {
             telemetry.log().add(String.format(Locale.US, "Line test: stopped %.1f in from the target", miss));
             if (miss > 3) {
                 throw new IllegalStateException(String.format(Locale.US, "It stopped %.1f in from the target. "
-                        + "Check the battery and wheels, then redo steps 11 to 14.", miss));
+                        + "Check the battery and wheels, then redo the braking and kP steps.", miss));
             }
         }
         Map<String, String> results = new HashMap<>();

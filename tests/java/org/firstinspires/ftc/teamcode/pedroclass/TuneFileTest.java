@@ -17,6 +17,11 @@ public class TuneFileTest {
 
     static Map<String, String> sample(Step step) {
         Map<String, String> all = new HashMap<>();
+        all.put("frontLeftName", "leftFront");
+        all.put("frontRightName", "rightFront");
+        all.put("backLeftName", "leftBack");
+        all.put("backRightName", "rightBack");
+        all.put("pinpointName", "pinpoint");
         all.put("frontLeftDirection", "REVERSE");
         all.put("frontRightDirection", "FORWARD");
         all.put("backLeftDirection", "REVERSE");
@@ -164,6 +169,30 @@ public class TuneFileTest {
         assertFalse(tune.done(Step.STRAFE_DECELERATION));
         assertFalse(tune.done(Step.FORWARD_BRAKING));
         assertFalse(tune.done(Step.LINE_TEST));
+    }
+
+    @Test public void namesThatCantBeSavedAreRefused() {
+        for (String bad : new String[]{"", "a\"b", "a\\b", "a\nb"}) {
+            Map<String, String> result = sample(Step.MOTORS);
+            result.put("frontLeftName", bad);
+            assertThrows(bad, IllegalStateException.class, () -> new Tune("Robot 2").finish(Step.MOTORS, result));
+        }
+        Map<String, String> result = sample(Step.MOTORS);
+        result.put("frontLeftName", "left front = 1");
+        new Tune("Robot 2").finish(Step.MOTORS, result);
+    }
+
+    @Test public void onlySafeStepsStartByThemselves() {
+        Step[] steps = Step.values();
+        java.util.Set<Step> alone = java.util.EnumSet.noneOf(Step.class);
+        java.util.Set<Step> aloneAfterMoving = java.util.EnumSet.noneOf(Step.class);
+        for (int i = 1; i < steps.length; i++) {
+            if (steps[i].canFollow(steps[i - 1], true)) alone.add(steps[i]);
+            if (steps[i].canFollow(steps[i - 1], false)) aloneAfterMoving.add(steps[i]);
+        }
+        assertEquals(java.util.EnumSet.of(Step.OFFSETS, Step.DRIVE_CHECK, Step.HEADING_BRAKING, Step.HEADING_KP), aloneAfterMoving);
+        assertEquals(java.util.EnumSet.of(Step.OFFSETS, Step.DRIVE_CHECK, Step.HEADING_BRAKING, Step.HEADING_KP,
+                Step.FORWARD_DECELERATION, Step.FORWARD_KP, Step.STRAFE_DECELERATION, Step.STRAFE_KP), alone);
     }
 
     @Test public void badNumbersAreRefused() {

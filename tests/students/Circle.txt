@@ -1,0 +1,92 @@
+package org.firstinspires.ftc.teamcode;
+
+import static com.pedropathing.api.Paths.*;
+import com.pedropathing.api.Paths;
+
+import com.pedropathing.api.PoseFactory;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.Scheduler;
+import static com.pedropathing.ivy.Scheduler.schedule;
+import static com.pedropathing.ivy.commands.Commands.*;
+import static com.pedropathing.ivy.groups.Groups.sequential;
+import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+
+@Autonomous(name = "AutoPath", group = "Autonomous")
+public class AutoPath extends LinearOpMode {
+
+    private Follower follower;
+
+    private final PoseFactory poseFactory = PoseFactory.degrees();
+
+    private final Pose start = poseFactory.of(90, 72, 90);
+    private final Pose path1 = poseFactory.of(72, 90, 180);
+    private final Pose path1Control1 = poseFactory.of(90, 81.9414, 0);
+    private final Pose path1Control2 = poseFactory.of(81.9414, 90, 0);
+    private final Pose path2 = poseFactory.of(54, 72, -90);
+    private final Pose path2Control1 = poseFactory.of(62.0586, 90, 0);
+    private final Pose path2Control2 = poseFactory.of(54, 81.9414, 0);
+    private final Pose path3 = poseFactory.of(72, 54, 0);
+    private final Pose path3Control1 = poseFactory.of(54, 62.0586, 0);
+    private final Pose path3Control2 = poseFactory.of(62.0586, 54, 0);
+    private final Pose path4 = poseFactory.of(90, 72, 90);
+    private final Pose path4Control1 = poseFactory.of(81.9414, 54, 0);
+    private final Pose path4Control2 = poseFactory.of(90, 62.0586, 0);
+
+    // Autonomous routine
+    public Command autoRoutine() {
+        return sequential(
+            follow(follower, path1()),
+            follow(follower, path2()),
+            follow(follower, path3()),
+            follow(follower, path4())
+        );
+    }
+
+    @Override
+    public void runOpMode() {
+        Scheduler.reset();
+        follower = Constants.create(hardwareMap);
+        follower.setPose(start);
+        follower.update();
+
+        waitForStart();
+        schedule(autoRoutine());
+
+        while (opModeIsActive()) {
+            follower.update();
+            Scheduler.execute();
+
+            telemetry.addData("x", follower.pose().x());
+            telemetry.addData("y", follower.pose().y());
+            telemetry.addData("heading", follower.pose().heading());
+
+            if (follower.currentPath() != null) {
+                telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
+                telemetry.addData("Path number", follower.pathIndex());
+            }
+
+            telemetry.update();
+        }
+    }
+
+    public Path path1() {
+        return Paths.curve(start, path1Control1, path1Control2, path1).tangent();
+    }
+
+    public Path path2() {
+        return Paths.curve(path1, path2Control1, path2Control2, path2).tangent();
+    }
+
+    public Path path3() {
+        return Paths.curve(path2, path3Control1, path3Control2, path3).tangent();
+    }
+
+    public Path path4() {
+        return Paths.curve(path3, path4Control1, path4Control2, path4).tangent();
+    }
+}

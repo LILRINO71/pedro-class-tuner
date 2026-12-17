@@ -37,6 +37,12 @@ public class Tune {
         this.robot = robot.trim();
     }
 
+    public Tune renamed(String newName) {
+        Tune tune = new Tune(newName);
+        tune.values.putAll(values);
+        return tune;
+    }
+
     public String get(String key) {
         String value = values.get(key);
         if (value == null) throw new IllegalStateException("The tune has no " + key + " yet.");
@@ -72,6 +78,10 @@ public class Tune {
 
     static String problem(String key, String value) {
         if (value == null) return key + " is missing.";
+        if (key.endsWith("Name")) {
+            return value.isEmpty() || value.matches("(?s).*[\"\\\\\\n\\r].*")
+                    ? "The name " + value + " can't be used. Change it in the robot configuration." : null;
+        }
         if (key.endsWith("Direction")) {
             boolean known = (key.contains("Pod") ? POD_DIRECTIONS : MOTOR_DIRECTIONS).contains(value);
             return known ? null : key + " = " + value + " is not a direction.";
@@ -208,10 +218,10 @@ public class Tune {
 
     public MecanumConfig mecanumConfig() {
         return new MecanumConfig(c -> {
-            c.frontLeftName.set(RobotSetup.FRONT_LEFT);
-            c.frontRightName.set(RobotSetup.FRONT_RIGHT);
-            c.backLeftName.set(RobotSetup.BACK_LEFT);
-            c.backRightName.set(RobotSetup.BACK_RIGHT);
+            c.frontLeftName.set(get("frontLeftName"));
+            c.frontRightName.set(get("frontRightName"));
+            c.backLeftName.set(get("backLeftName"));
+            c.backRightName.set(get("backRightName"));
             c.frontLeftDirection.set(Direction.valueOf(get("frontLeftDirection")));
             c.frontRightDirection.set(Direction.valueOf(get("frontRightDirection")));
             c.backLeftDirection.set(Direction.valueOf(get("backLeftDirection")));
@@ -220,9 +230,9 @@ public class Tune {
         });
     }
 
-    public PinpointConfig pinpointConfig(boolean useDirections, boolean useOffsets) {
+    public PinpointConfig pinpointConfig(String name, boolean useDirections, boolean useOffsets) {
         return new PinpointConfig(c -> {
-            c.name.set(RobotSetup.PINPOINT);
+            c.name.set(name);
             c.podType.set(RobotSetup.POD_TYPE);
             c.xPodDirection.set(useDirections ? EncoderDirection.valueOf(get("xPodDirection")) : EncoderDirection.FORWARD);
             c.yPodDirection.set(useDirections ? EncoderDirection.valueOf(get("yPodDirection")) : EncoderDirection.FORWARD);
@@ -268,10 +278,10 @@ public class Tune {
                 + "// Tune for " + robot + "\n"
                 + "public class Constants {\n"
                 + "    public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {\n"
-                + "        c.frontLeftName.set(\"" + RobotSetup.FRONT_LEFT + "\");\n"
-                + "        c.frontRightName.set(\"" + RobotSetup.FRONT_RIGHT + "\");\n"
-                + "        c.backLeftName.set(\"" + RobotSetup.BACK_LEFT + "\");\n"
-                + "        c.backRightName.set(\"" + RobotSetup.BACK_RIGHT + "\");\n"
+                + "        c.frontLeftName.set(\"" + get("frontLeftName") + "\");\n"
+                + "        c.frontRightName.set(\"" + get("frontRightName") + "\");\n"
+                + "        c.backLeftName.set(\"" + get("backLeftName") + "\");\n"
+                + "        c.backRightName.set(\"" + get("backRightName") + "\");\n"
                 + "        c.frontLeftDirection.set(DcMotorSimple.Direction." + get("frontLeftDirection") + ");\n"
                 + "        c.frontRightDirection.set(DcMotorSimple.Direction." + get("frontRightDirection") + ");\n"
                 + "        c.backLeftDirection.set(DcMotorSimple.Direction." + get("backLeftDirection") + ");\n"
@@ -279,7 +289,7 @@ public class Tune {
                 + "        c.manualBrakeMode.set(true);\n"
                 + "    });\n\n"
                 + "    public static PinpointConfig localizerConfig = new PinpointConfig(c -> {\n"
-                + "        c.name.set(\"" + RobotSetup.PINPOINT + "\");\n"
+                + "        c.name.set(\"" + get("pinpointName") + "\");\n"
                 + "        c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods." + RobotSetup.POD_TYPE + ");\n"
                 + "        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection." + get("xPodDirection") + ");\n"
                 + "        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection." + get("yPodDirection") + ");\n"

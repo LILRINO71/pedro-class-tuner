@@ -1,50 +1,38 @@
 #!/bin/bash
-# Builds the kit inside a clean official Quickstart and runs the tests. Then it makes the zip from the
-# last commit and checks that the zip builds in the older Quickstart v3.0.2 with if-it-does-not-build.
-# Usage: tools/check.sh [work folder]      Needs git, JAVA_HOME (17 or newer) and ANDROID_HOME.
+# Copies this project to a work folder, adds the test files, builds the app and runs the tests.
+# Then it makes the zip from the last commit and builds the zip with gradlew.bat, like a Windows laptop.
+# Usage: tools/check.sh <new work folder> [--no-zip]      Needs JAVA_HOME (17 or newer) and ANDROID_HOME.
 set -euo pipefail
-COMMIT=d06a187
 KIT="$(cd "$(dirname "$0")/.." && pwd)"
-WORK="${1:-$KIT/build}"
-QS="$WORK/quickstart"
+WORK="${1:?Give a new work folder}"
+mkdir "$WORK" "$WORK/app"
 
-if [ ! -d "$QS/.git" ]; then
-  git clone -q https://github.com/Pedro-Pathing/Quickstart "$QS"
-fi
-git -C "$QS" checkout -q -f "$COMMIT"
-git -C "$QS" clean -q -fd TeamCode/src
-echo "Quickstart $(git -C "$QS" log -1 --format='%h %ad')"
-grep -E "pedropathing:|RobotCore:" "$QS/build.dependencies.gradle"
-
-cp -r "$KIT/TeamCode/src" "$QS/TeamCode/"
-cd "$QS"
-./gradlew :TeamCode:assembleDebug --max-workers=3 --console=plain -q
-ls -l TeamCode/build/outputs/apk/debug/*.apk
-
+cd "$KIT"
+git ls-files -co --exclude-standard | while read -r file; do
+  if [ -f "$file" ]; then mkdir -p "$WORK/app/$(dirname "$file")"; cp "$file" "$WORK/app/$file"; fi
+done
+cd "$WORK/app"
+cp tests/students/* TeamCode/students/
 mkdir -p TeamCode/src/test
-cp -r "$KIT/tests/java" TeamCode/src/test/
+cp -r tests/java TeamCode/src/test/
 cat >> TeamCode/build.gradle <<'G'
 
 android.testOptions.unitTests.returnDefaultValues = true
 android.testOptions.unitTests.all { testLogging { events 'passed', 'failed', 'skipped'; showStandardStreams = true; exceptionFormat = 'full' } }
-dependencies { testImplementation 'junit:junit:4.13.2' }
+dependencies { testImplementation 'junit:junit:4.13.2'; testImplementation 'org.json:json:20240303' }
 G
-./gradlew :TeamCode:testDebugUnitTest --max-workers=3 --console=plain --rerun-tasks -q
-echo "ALL TESTS PASSED"
+./gradlew :TeamCode:assembleDebug :TeamCode:testDebugUnitTest --continue --max-workers=3 --console=plain
+ls -l TeamCode/build/outputs/apk/debug/*.apk
+echo "APP BUILT AND ALL TESTS PASSED"
+[ "${2:-}" != "--no-zip" ] || exit 0
 
 cd "$KIT"
-git diff --quiet HEAD || { echo "Commit your changes first. The zip is made from the last commit."; exit 1; }
-git archive --format=zip --prefix=pedro-class-tuner/ -o pedro-class-tuner.zip HEAD README.md TeamCode if-it-does-not-build
-ls -l pedro-class-tuner.zip
-
-rm -rf "$WORK/unzipped"
+[ -z "$(git status --porcelain)" ] || { echo "Commit your changes first. The zip is made from the last commit."; exit 1; }
+git archive --format=zip --prefix=pedro-class-project/ -o pedro-class-project.zip HEAD
+ls -l pedro-class-project.zip
 mkdir "$WORK/unzipped"
-unzip -q pedro-class-tuner.zip -d "$WORK/unzipped"
-git -C "$QS" checkout -q -f v3.0.2
-git -C "$QS" clean -q -fd TeamCode/src
-cp -r "$WORK/unzipped/pedro-class-tuner/TeamCode" "$QS/"
-cp "$WORK"/unzipped/pedro-class-tuner/if-it-does-not-build/procedures/*.java "$QS/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedro/procedures/"
-sed -i 's/revhub:3.0.1/revhub:3.0.2/; s/tuning:1.0.1/tuning:1.0.3/' "$QS/build.dependencies.gradle"
-cd "$QS"
-./gradlew :TeamCode:assembleDebug --max-workers=3 --console=plain -q
-echo "THE ZIP BUILDS IN QUICKSTART v3.0.2"
+unzip -q pedro-class-project.zip -d "$WORK/unzipped"
+cd "$WORK/unzipped/pedro-class-project"
+MSYS_NO_PATHCONV=1 cmd /c "gradlew.bat :TeamCode:assembleDebug --max-workers=3 --console=plain -q"
+ls -l TeamCode/build/outputs/apk/debug/*.apk
+echo "THE ZIP BUILDS BY ITSELF"

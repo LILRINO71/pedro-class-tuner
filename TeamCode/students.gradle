@@ -1,0 +1,89 @@
+// Turns every file in TeamCode/students into its own Autonomous, named after the file.
+abstract class StudentAutos extends DefaultTask {
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getStudents()
+
+    @OutputDirectory
+    abstract DirectoryProperty getJavaFolder()
+
+    @OutputDirectory
+    abstract DirectoryProperty getAssetFolder()
+
+    @TaskAction
+    void run() {
+        File java = new File(javaFolder.get().asFile, 'org/firstinspires/ftc/teamcode')
+        File assets = new File(assetFolder.get().asFile, 'paths')
+        [javaFolder.get().asFile, assetFolder.get().asFile].each { it.deleteDir() }
+        java.mkdirs()
+        assets.mkdirs()
+
+        Set<String> names = []
+        Set<String> classes = []
+        def files = students.get().asFile.listFiles().findAll {
+            it.file && !it.name.startsWith('.') && !it.name.equalsIgnoreCase('README.txt')
+        }
+        files.sort { it.name.toLowerCase() }.each { File file ->
+            String text = file.getText('UTF-8').replace('﻿', '')
+            String base = file.name.replaceAll('(?i)(\\.pp|\\.json|\\.java|\\.txt)+$', '').trim() ?: 'No name'
+            String name = base
+            for (int i = 2; !names.add(name.toLowerCase()); i++) name = base + ' (' + i + ')'
+            if (name != base) logger.warn("students/${file.name}: the name \"$base\" is already used, so this one is called \"$name\".")
+            String first = 'Student_' + base.replaceAll('[^A-Za-z0-9]', '_')
+            String type = first
+            for (int i = 2; !classes.add(type.toLowerCase()); i++) type = first + '_' + i
+
+            boolean pathFile = text.trim().startsWith('{') || file.name.matches('(?i).*\\.(pp|json)(\\.txt)?')
+            def pasted = text =~ 'public\\s+class\\s+(\\w+)\\s+extends\\s+LinearOpMode'
+            String code
+            if (pathFile) {
+                new File(assets, type + '.json').setText(text, 'UTF-8')
+                code = auto(type, name, file.name, type + '.json')
+            } else if (pasted.find() && text.contains('@Autonomous')) {
+                code = text.replaceAll('\\b' + pasted.group(1) + '\\b', type)
+                        .replaceFirst('@Autonomous\\s*\\([^)]*\\)', java.util.regex.Matcher.quoteReplacement(annotation(name)))
+                        .replaceFirst('(?m)^\\s*package\\s+[\\w.]+\\s*;', '')
+                code = 'package org.firstinspires.ftc.teamcode;\n' + code
+            } else {
+                logger.warn("students/${file.name} is not a full Java export. It will show a message instead of driving.")
+                code = auto(type, name, file.name, '')
+            }
+            new File(java, type + '.java').setText(code, 'UTF-8')
+            logger.lifecycle("Autonomous \"$name\" comes from students/${file.name}")
+        }
+    }
+
+    static String quote(String text) {
+        return '"' + text.replace('\\', '\\\\').replace('"', '\\"') + '"'
+    }
+
+    static String annotation(String name) {
+        return '@Autonomous(name = ' + quote(name) + ', group = "Student paths")'
+    }
+
+    static String auto(String type, String name, String file, String asset) {
+        return """package org.firstinspires.ftc.teamcode;
+
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+
+import org.firstinspires.ftc.teamcode.pedroclass.PathFileAuto;
+
+${annotation(name)}
+public class $type extends PathFileAuto {
+    public $type() {
+        super(${quote(file)}, ${quote(asset)});
+    }
+}
+"""
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def task = tasks.register(variant.name + 'StudentAutos', StudentAutos) {
+            students = layout.projectDirectory.dir('students')
+        }
+        variant.sources.java.addGeneratedSourceDirectory(task, { it.javaFolder })
+        variant.sources.assets.addGeneratedSourceDirectory(task, { it.assetFolder })
+    }
+}

@@ -1,11 +1,7 @@
 package org.firstinspires.ftc.teamcode.pedroclass;
 
-import com.pedropathing.algorithm.Foresight;
-import com.pedropathing.follower.Follower;
-import com.pedropathing.math.Pose;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 
-import org.firstinspires.ftc.teamcode.pedroclass.paths.ExamplePath;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -23,8 +19,7 @@ public class FakeRobotTest {
     private DriverStation station;
 
     @Before public void setUp() {
-        RobotSetup.ROBOT_NAME = "Robot 2";
-        robot = new FakeRobot(RobotSetup.FRONT_LEFT, RobotSetup.FRONT_RIGHT, RobotSetup.BACK_LEFT, RobotSetup.BACK_RIGHT);
+        robot = new FakeRobot();
     }
 
     @After public void tearDown() throws Exception {
@@ -45,31 +40,40 @@ public class FakeRobotTest {
         assertEquals(key, expected, saved().number(key), tolerance);
     }
 
-    @Test(timeout = 400_000) public void wholeTuneWithAStopInTheMiddleThenTheExamplePath() throws Exception {
+    @Test(timeout = 400_000) public void wholeTuneWithAStopInTheMiddle() throws Exception {
         turnOn();
+        java.util.List<Step> waited = new java.util.ArrayList<>();
         for (Step step : Step.values()) {
             if (step == Step.STRAFE_VELOCITY) {
                 // Press Stop while the robot is driving at full power, then turn it back on.
-                station.press('a');
-                station.await("STEP 8", 2);
+                station.await("STEP 11 of", 5);
                 station.press('a');
                 while (robot.motorsOff()) Thread.sleep(5);
                 Thread.sleep(200);
                 station.stop();
                 assertFalse(saved().done(step));
-                assertTrue(saved().done(Step.FORWARD_VELOCITY));
+                assertTrue(saved().done(Step.FORWARD_KP));
                 robot.power[0] = robot.power[1] = robot.power[2] = robot.power[3] = 0; // the SDK does this on Stop
                 turnOn();
             }
-            station.doStep(step);
+            boolean paused = station.doStep(step, () -> {
+                Tune.Loaded loaded = Tune.load(temp.getRoot(), "Robot 2");
+                return loaded.status == Tune.Status.OK && loaded.tune.done(step);
+            });
+            if (paused) waited.add(step);
             System.out.println("finished " + step + " " + new java.util.TreeMap<>(values(step)));
         }
+        System.out.println("waited for a button before: " + waited);
+        assertEquals(java.util.Arrays.asList(Step.MOTORS, Step.PODS, Step.FORWARD_VELOCITY, Step.FORWARD_DECELERATION, Step.FORWARD_BRAKING,
+                Step.STRAFE_VELOCITY, Step.STRAFE_DECELERATION, Step.STRAFE_BRAKING, Step.LINE_TEST), waited);
         station.await("TUNE COMPLETE", 2);
         station.press('x');
         station.await("Constants.java, page 1", 2);
         station.press('r');
         station.await("page 2", 2);
 
+        for (int i = 0; i < 4; i++) assertEquals(FakeRobot.NAMES[i], saved().get(Step.MOTORS.keys[i]));
+        assertEquals("pinpoint", saved().get("pinpointName"));
         assertEquals("REVERSE", saved().get("frontLeftDirection"));
         assertEquals("FORWARD", saved().get("frontRightDirection"));
         assertEquals("REVERSED", saved().get("xPodDirection"));
@@ -86,47 +90,12 @@ public class FakeRobotTest {
         near("forwardPrimary", FakeRobot.MOTOR_TAU * 10.2 * 10.2 / FakeRobot.FORWARD_SPEED, 0.05);
         near("strafePrimary", FakeRobot.MOTOR_TAU * 10.2 * 10.2 / FakeRobot.STRAFE_SPEED, 0.07);
         assertTrue(new File(temp.getRoot(), Tune.JAVA_FILE).exists());
-
-        examplePath(saved());
     }
 
     private java.util.Map<String, String> values(Step step) {
         java.util.Map<String, String> map = new java.util.HashMap<>();
         for (String key : step.keys) map.put(key, saved().get(key));
         return map;
-    }
-
-    private void examplePath(Tune tune) throws Exception {
-        String[] screen = {""};
-        StringBuffer drawing = new StringBuffer();
-        Follower follower = new Follower(
-                robot.pods(true, false, tune.number("xPodOffset"), tune.number("yPodOffset")),
-                new Mecanum(robot.hardwareMap, tune.mecanumConfig()), new Foresight(tune.foresightConfig()));
-        ExamplePath path = new ExamplePath() {
-            @Override protected TunedRobot makeRobot() {
-                return new TunedRobot(follower, "TEST");
-            }
-        };
-        path.hardwareMap = robot.hardwareMap;
-        path.telemetry = DriverStation.telemetry(drawing, text -> screen[0] = text);
-        path.init();
-        path.init_loop();
-        path.telemetry.update();
-        assertTrue(screen[0], screen[0].contains("48 in ahead, 0 behind, 24 left, 0 right"));
-        assertTrue(robot.motorsOff());
-        path.start();
-        Pose farthest = Pose.zero();
-        long end = System.nanoTime() + 25_000_000_000L;
-        do {
-            path.loop();
-            path.telemetry.update();
-            if (follower.pose().y() > farthest.y()) farthest = follower.pose();
-        } while (screen[0].contains("Driving...") && System.nanoTime() < end);
-        System.out.println("Example path: " + screen[0] + "farthest left " + farthest);
-        assertTrue(screen[0], screen[0].startsWith("DONE"));
-        assertTrue("went around the curve", farthest.y() > 18);
-        assertTrue("came back", follower.pose().distance(Pose.zero()) < 2);
-        assertTrue(robot.motorsOff());
     }
 
     private void saveThrough(Step last) throws Exception {
@@ -145,9 +114,11 @@ public class FakeRobotTest {
     }
 
     private void startStep(Step step) throws Exception {
-        station.await("> " + (step.ordinal() + 1) + ". ", 2);
-        station.press('a');
-        station.await("STEP " + (step.ordinal() + 1), 2);
+        if (saved().done(Step.LINE_TEST)) {
+            station.await("> " + (step.ordinal() + 1) + ". ", 2);
+            station.press('a');
+        }
+        station.await("STEP " + (step.ordinal() + 1) + " of", 2);
         assertTrue("nothing moves before A", robot.motorsOff());
         station.press('a');
     }
@@ -206,14 +177,12 @@ public class FakeRobotTest {
     @Test(timeout = 60_000) public void offsetsByHandMatchTheRobot() throws Exception {
         saveThrough(Step.PODS);
         turnOn();
-        station.await("> 3. ", 2);
-        station.press('a');
-        station.await("STEP 3", 2);
+        station.await("STEP 3 of", 2);
         station.press('x');
         station.await("half a turn", 4);
         for (int i = 0; i < 175; i++) robot.push(0, 0, Math.toRadians(1));
         station.press('a');
-        station.await("DONE AND SAVED", 2);
+        station.await("Do these in order", 4);
         near("xPodOffset", FakeRobot.X_POD_OFFSET, 0.01);
         near("yPodOffset", FakeRobot.Y_POD_OFFSET, 0.01);
     }
@@ -222,6 +191,8 @@ public class FakeRobotTest {
         robot.volts = 11.4;
         turnOn();
         station.await("11.4 V  LOW!", 2);
+        station.press('b');
+        station.await("> 1. ", 2);
         station.press('u');
         station.await("> 15. ", 2);
         station.press('a');
@@ -232,17 +203,35 @@ public class FakeRobotTest {
         TuneFileTest.through("Robot 1", Step.LINE_TEST).save(temp.getRoot());
         turnOn();
         station.await("is for \"Robot 1\" but this robot is \"Robot 2\"", 2);
-        station.press('a');
-        assertEquals(Tune.Status.OTHER_ROBOT, Tune.load(temp.getRoot(), "Robot 2").status);
         station.press('x');
-        station.await("> 1. ", 2);
+        station.await("STEP 1 of", 2);
         assertTrue(new File(temp.getRoot(), "old-tune.txt").exists());
     }
 
-    @Test(timeout = 60_000) public void robotNameHasToBeSet() throws Exception {
-        RobotSetup.ROBOT_NAME = "CHANGE ME";
+    @Test(timeout = 60_000) public void renamedHubKeepsItsTune() throws Exception {
+        TuneFileTest.through("Old name", Step.LINE_TEST).save(temp.getRoot());
         turnOn();
-        station.await("First set ROBOT_NAME", 2);
+        station.await("is for \"Old name\" but this robot is \"Robot 2\"", 2);
+        station.press('a');
+        station.await("TUNE COMPLETE", 2);
+        assertTrue(saved().done(Step.LINE_TEST));
+    }
+
+    @Test(timeout = 60_000) public void bInTheCountdownWaits() throws Exception {
+        saveThrough(Step.MOTORS);
+        turnOn();
+        station.await("STEP 2 of", 2);
+        station.press('a');
+        station.pushPods();
+        station.await("IN 3\nStep 3: ", 5);
+        station.press('b');
+        station.await("STEP 3 of", 1);
+        for (int i = 0; i < 80; i++) {
+            assertTrue("nothing moves after B", robot.motorsOff());
+            Thread.sleep(50);
+        }
+        assertTrue(saved().done(Step.PODS));
+        assertFalse(saved().done(Step.OFFSETS));
     }
 
     @Test public void safeDriveStopsOnTimeoutAndBadNumbers() {
