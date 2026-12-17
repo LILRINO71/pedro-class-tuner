@@ -33,6 +33,6 @@ ls -l pedro-class-project.zip
 mkdir "$WORK/unzipped"
 unzip -q pedro-class-project.zip -d "$WORK/unzipped"
 cd "$WORK/unzipped/pedro-class-project"
-MSYS_NO_PATHCONV=1 cmd /c "gradlew.bat :TeamCode:assembleDebug --max-workers=3 --console=plain -q"
+MSYS_NO_PATHCONV=1 cmd /c ".\\gradlew.bat :TeamCode:assembleDebug --max-workers=3 --console=plain -q"
 ls -l TeamCode/build/outputs/apk/debug/*.apk
 echo "THE ZIP BUILDS BY ITSELF"
