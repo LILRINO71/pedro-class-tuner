@@ -72,6 +72,7 @@ public class GuidedTuner extends LinearOpMode {
     private String pinpointName() {
         Collection<String> names = pinpointNames();
         if (names.size() == 1) return names.iterator().next();
+        if (tune.done(Step.PODS) && names.contains(tune.get("pinpointName"))) return tune.get("pinpointName");
         throw new IllegalStateException(names.isEmpty()
                 ? "The robot configuration has no goBILDA Pinpoint. Add it on the I2C port it is plugged into."
                 : "The robot configuration has more than one Pinpoint: " + names + ". Keep only the real one.");

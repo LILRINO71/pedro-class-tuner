@@ -60,49 +60,61 @@ public class HoldTestTest {
         }
     }
 
-    private void startHolding() throws Exception {
-        await("A = hold this spot", 2);
-        assertTrue("nothing moves before A", robot.motorsOff());
-        pad.a = true;
+    private void hold(char button, boolean down) {
+        if (button == 'a') pad.a = down; else pad.b = down;
         opMode.gamepad1.copy(pad);
-        Thread.sleep(60);
-        pad.a = false;
-        opMode.gamepad1.copy(pad);
-        await("ON THE SPOT", 2);
     }
 
-    @Test(timeout = 30_000) public void comesBackAfterAPush() throws Exception {
-        startHolding();
-        for (double[] push : new double[][]{{5, 0, 0}, {-5, 0, 0}, {0, 5, 0}, {0, -5, 0}, {0, 0, Math.toRadians(20)}, {3, -3, Math.toRadians(-15)}}) {
-            robot.push(push[0], push[1], push[2]);
-            await("AWAY", 1);
-            await("ON THE SPOT", 3);
-            Thread.sleep(700);
-            assertTrue(screen, screen.contains("ON THE SPOT"));
+    private void pushAndWait(double x, double y, double degrees) throws Exception {
+        robot.push(x, y, Math.toRadians(degrees));
+        await("AWAY", 1);
+        await("ON THE SPOT", 6);
+        Thread.sleep(700);
+        assertTrue(screen, screen.contains("ON THE SPOT"));
+    }
+
+    @Test(timeout = 60_000) public void comesBackAfterEveryPush() throws Exception {
+        await("ON THE SPOT", 3);
+        double[][] pushes = {{5, 0, 0}, {-5, 0, 0}, {0, 5, 0}, {0, -5, 0}, {0, 0, 20}, {3, -3, -15}, {20, 0, 0}, {0, -30, 0}, {0, 0, 90}, {-15, 10, 120}};
+        for (double[] push : pushes) pushAndWait(push[0], push[1], push[2]);
+    }
+
+    @Test(timeout = 30_000) public void holdsAgainWhenThePinpointComesBack() throws Exception {
+        await("ON THE SPOT", 3);
+        for (int i = 0; i < 2; i++) {
+            robot.podsUnplugged = true;
+            await("WAITING FOR THE PINPOINT", 2);
+            assertTrue("no blind driving", robot.motorsOff());
+            robot.push(6, 0, 0);
+            Thread.sleep(500);
+            assertTrue("no blind driving", robot.motorsOff());
+            robot.podsUnplugged = false;
+            await("ON THE SPOT", 4);
+            assertTrue(robot.heading < 0.1);
         }
+        pushAndWait(5, 5, 0);
     }
 
-    @Test(timeout = 30_000) public void letsGoWhenPushedTooFar() throws Exception {
-        startHolding();
-        robot.push(20, 0, 0);
-        await("It let go", 2);
+    @Test(timeout = 30_000) public void stopsIfItDrivesAway() throws Exception {
+        await("ON THE SPOT", 3);
+        robot.push(60, 0, 0);
+        await("not coming back", 2);
         assertTrue(robot.motorsOff());
     }
 
-    @Test(timeout = 30_000) public void unpluggedPinpointLetsGo() throws Exception {
-        startHolding();
-        robot.podsUnplugged = true;
-        await("STOPPED: The Pinpoint stopped answering", 2);
-        assertTrue(robot.motorsOff());
-    }
-
-    @Test(timeout = 30_000) public void bLetsGo() throws Exception {
-        startHolding();
+    @Test(timeout = 30_000) public void bLetsGoAndAHoldsAgain() throws Exception {
+        await("ON THE SPOT", 3);
         robot.push(5, 0, 0);
         await("AWAY", 1);
-        pad.b = true;
-        opMode.gamepad1.copy(pad);
+        hold('b', true);
         await("You let go with B", 1);
         assertTrue(robot.motorsOff());
+        hold('b', false);
+        Thread.sleep(300);
+        assertTrue(robot.motorsOff());
+        hold('a', true);
+        await("ON THE SPOT", 2);
+        hold('a', false);
+        pushAndWait(0, 6, 0);
     }
 }

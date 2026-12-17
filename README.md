@@ -34,7 +34,7 @@ At the end it drives a line and back to check the tune. After that, the TeleOp *
 
 ### Test holding still
 
-After step 14, pick the TeleOp **Hold Test**. Clear 3 ft on every side. Press Init, hold the robot still, press Play, then A. Push the frame 3 to 6 in and let go. It should come back to its spot. Keep fingers and feet off the wheels. It lets go if it is pushed more than 12 in. B or Stop lets go.
+After step 14, pick the TeleOp **Hold Test**. Clear 4 ft on every side. Press Init, hold the robot still, then press Play. It holds that spot until you press B or Stop. Push the frame and let go, and it should come back. Keep fingers and feet off the wheels. If the Pinpoint drops out, the motors stop and it holds again by itself when the Pinpoint is back. It only quits by itself if it gets 4 ft away.
 
 ### Test the paths
 
