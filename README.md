@@ -22,7 +22,7 @@ All the students' paths on your team live together in this one project, on the u
 
 ## 2. Team: tune the robot
 
-Use a full battery, gamepad 1 and about 9 ft of clear floor. Keep one person on Stop.
+Use a full battery, gamepad 1 and a clear floor about 12 ft long and 8 ft wide. Keep one person on Stop.
 
 1. On the Driver Station, pick the TeleOp **Pedro Tuner**, press Init, then Play.
 2. **Motors.** Put the robot on a box. It shows each motor in the robot's configuration. Hold A to spin it, pick which wheel turned, then say which way the top of the wheel moved.
