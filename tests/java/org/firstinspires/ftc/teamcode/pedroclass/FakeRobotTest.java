@@ -72,6 +72,15 @@ public class FakeRobotTest {
         station.press('r');
         station.await("page 2", 2);
 
+        // Three students' pasted Autos on the file the tuner just saved.
+        StudentPathsTest students = new StudentPathsTest();
+        students.tuneFile = saved();
+        System.out.println("Student Autos on the tune file from this run:");
+        students.pastedLineDrives();
+        students.pastedCircleGoesAllTheWayAround();
+        students.pastedTriangleVisitsEveryCorner();
+        students.tearDown();
+
         for (int i = 0; i < 4; i++) assertEquals(FakeRobot.NAMES[i], saved().get(Step.MOTORS.keys[i]));
         assertEquals("pinpoint", saved().get("pinpointName"));
         assertEquals("REVERSE", saved().get("frontLeftDirection"));

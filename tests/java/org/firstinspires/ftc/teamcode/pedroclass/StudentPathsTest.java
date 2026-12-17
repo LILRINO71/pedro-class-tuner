@@ -36,6 +36,7 @@ public class StudentPathsTest {
     private static final double[][] NUDGES = {{0, 0}, {-0.5, 0}, {-1.5, 0}, {0.5, 0}, {0, 0.5}, {0, -0.5}};
     private static final File GENERATED = new File("build/generated/java/debugStudentAutos/org/firstinspires/ftc/teamcode");
 
+    Tune tuneFile;
     private FakeRobot robot;
     private SafeFollower follower;
     private final List<String> messages = new ArrayList<>();
@@ -43,7 +44,7 @@ public class StudentPathsTest {
     @Before public void setUp() {
         robot = new FakeRobot();
         TunedRobot.testRobot = screen -> {
-            Tune tune = goodTune();
+            Tune tune = tuneFile != null ? tuneFile : goodTune();
             follower = new SafeFollower(robot.pods(true, false, 3, -5), new Mecanum(robot.hardwareMap, tune.mecanumConfig()),
                     new Foresight(tune.foresightConfig()), messages::add);
             return new TunedRobot(follower, "TEST");

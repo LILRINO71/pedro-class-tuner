@@ -25,7 +25,7 @@ All the students' paths on your team live together in this one project, on the u
 Use a full battery, gamepad 1 and a clear floor about 12 ft long and 8 ft wide. Keep one person on Stop.
 
 1. On the Driver Station, pick the TeleOp **Pedro Tuner**, press Init, then Play.
-2. **Motors.** Put the robot on a box. It shows each motor in the robot's configuration. Hold A to spin it, pick which wheel turned, then say which way the top of the wheel moved.
+2. **Motors.** Put the robot on a box. It shows each motor in the robot's configuration. If the name is an arm, a lift or anything else that is not a wheel, press X and do not spin it. For a wheel, hold A to spin it, pick which wheel turned, then say which way the top of the wheel moved.
 3. **Pods.** Put the robot on the floor. Push it forward 12 inches, then left 12 inches. Let go and stand clear.
 4. From here it runs by itself. It counts down before every move. It stops and waits for **A** only when you have to drive it, turn it, move it back or clear more floor. The screen says which.
 5. **B** or **Stop** stops the robot at any time. Finished steps are saved. Press Play again later and it carries on from there.

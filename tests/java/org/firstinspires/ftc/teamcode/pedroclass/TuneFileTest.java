@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.pedroclass;
 
+import com.pedropathing.math.Pose;
+
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -187,12 +189,23 @@ public class TuneFileTest {
         java.util.Set<Step> alone = java.util.EnumSet.noneOf(Step.class);
         java.util.Set<Step> aloneAfterMoving = java.util.EnumSet.noneOf(Step.class);
         for (int i = 1; i < steps.length; i++) {
-            if (steps[i].canFollow(steps[i - 1], true)) alone.add(steps[i]);
-            if (steps[i].canFollow(steps[i - 1], false)) aloneAfterMoving.add(steps[i]);
+            if (steps[i].canFollow(steps[i - 1], steps[i - 1].defaultDistance(), Pose.zero())) alone.add(steps[i]);
+            if (steps[i].canFollow(steps[i - 1], steps[i - 1].defaultDistance(), new Pose(60, 60, 0))) aloneAfterMoving.add(steps[i]);
         }
         assertEquals(java.util.EnumSet.of(Step.OFFSETS, Step.DRIVE_CHECK, Step.HEADING_BRAKING, Step.HEADING_KP), aloneAfterMoving);
         assertEquals(java.util.EnumSet.of(Step.OFFSETS, Step.DRIVE_CHECK, Step.HEADING_BRAKING, Step.HEADING_KP,
                 Step.FORWARD_DECELERATION, Step.FORWARD_KP, Step.STRAFE_DECELERATION, Step.STRAFE_KP), alone);
+    }
+
+    @Test public void stepsOnlyContinueInsideTheClearedFloor() {
+        Pose[] fine = {new Pose(11, 2, 0.1), new Pose(-3, 0, 6.2)};
+        Pose[] not = {new Pose(26, 0, 0), new Pose(-8, 0, 0),
+                new Pose(0, 8, 0), new Pose(0, 0, 0.3), null};
+        for (Pose pose : fine) assertTrue(Step.FORWARD_KP.canFollow(Step.FORWARD_BRAKING, 36, pose));
+        for (Pose pose : not) assertFalse(Step.FORWARD_KP.canFollow(Step.FORWARD_BRAKING, 36, pose));
+        // A shorter distance means less floor was cleared.
+        assertFalse(Step.FORWARD_KP.canFollow(Step.FORWARD_BRAKING, 20, fine[0]));
+        assertTrue(Step.STRAFE_KP.canFollow(Step.STRAFE_BRAKING, 36, new Pose(2, 11, 0)));
     }
 
     @Test public void badNumbersAreRefused() {

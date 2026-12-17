@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.pedroclass;
 
+import com.pedropathing.math.Pose;
+
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -102,9 +104,15 @@ public enum Step {
     }
 
     // True if nobody has to touch the robot or clear more floor between the two steps.
-    public boolean canFollow(Step previous, boolean robotIsBack) {
+    // robot = where the robot is now, measured from where the previous step began.
+    public boolean canFollow(Step previous, int previousDistance, Pose robot) {
         if (start == Start.ANYWHERE) return true;
-        return start != Start.PLACED && start == previous.start && feetAhead <= previous.feetAhead && robotIsBack;
+        if (start == Start.PLACED || start != previous.start || robot == null) return false;
+        double ahead = start == Start.FRONT ? robot.x() : robot.y();
+        double sideways = start == Start.FRONT ? robot.y() : robot.x();
+        double cleared = previous.feetAhead * 12 + (previous.hasDistance ? previousDistance - previous.defaultDistance() : 0);
+        double turned = Math.abs(Math.atan2(Math.sin(robot.heading()), Math.cos(robot.heading())));
+        return ahead > -6 && ahead + feetAhead * 12 <= cleared && Math.abs(sideways) < 6 && turned < Math.toRadians(10);
     }
 
     public Step missing(Tune tune) {

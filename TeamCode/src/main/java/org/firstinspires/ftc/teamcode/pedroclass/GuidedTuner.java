@@ -218,7 +218,7 @@ public class GuidedTuner extends LinearOpMode {
         lastResult = "";
         Step previous = null;
         while (!isStopRequested()) {
-            char choice = previous != null && step.canFollow(previous, robotIsBack()) ? countdown(step, 5) : ' ';
+            char choice = previous != null && step.canFollow(previous, distances[previous.ordinal()], robotNow()) ? countdown(step, 5) : ' ';
             while (choice == ' ') {
                 choice = intro(step);
                 if (choice == 'b') return;
@@ -253,12 +253,11 @@ public class GuidedTuner extends LinearOpMode {
         }
     }
 
-    private boolean robotIsBack() {
-        if (stepLocalizer == null) return false;
+    private Pose robotNow() {
+        if (stepLocalizer == null) return null;
         sleep(500);
         stepLocalizer.update();
-        Pose pose = stepLocalizer.pose();
-        return Math.hypot(pose.x(), pose.y()) < 6 && Math.abs(signedDegrees(pose)) < 10;
+        return stepLocalizer.pose();
     }
 
     // Gives 'a' to go, or ' ' if B was pressed.
@@ -422,6 +421,7 @@ public class GuidedTuner extends LinearOpMode {
                 spun |= gamepad1.a;
                 spinMotor(name, gamepad1.a ? SPIN_POWER : 0);
                 telemetry.addLine("Motor " + number + " of " + names.size() + ": \"" + name + "\"");
+                telemetry.addLine("Is this an arm, a lift or anything else that is not a wheel? Press X. Do not spin it.");
                 telemetry.addLine("1. Hold A to spin it. Keep hands away. Watch which wheel turns.");
                 telemetry.addLine("2. D-pad left/right until this says the wheel that turned:  > " + wheels.get(pick) + " <");
                 telemetry.addLine("3. Watch the TOP of that wheel while you hold A.");
