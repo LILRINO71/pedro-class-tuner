@@ -8,27 +8,22 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import java.util.Locale;
 
-/** The part every student path shares. Nothing here needs changing. Copy paths/MyPath.java instead. */
+// Shared by every student path. Nothing here needs changing. Copy paths/MyPath.java instead.
 public abstract class StudentPath extends OpMode {
     private static final double MAX_INCHES_OFF_PATH = 18;
 
-    /** Where the robot sits when you press Play. */
     protected abstract Pose startPose();
 
-    /** The whole path. It has to begin at startPose(). */
     protected abstract Path buildPath();
 
-    /** The robot gives up after this many seconds. */
     protected double maxSeconds() {
         return 20;
     }
 
-    /** x = inches forward, y = inches left, heading = degrees (turning left is positive). */
     protected static Pose at(double x, double y, double headingDegrees) {
         return new Pose(x, y, Math.toRadians(headingDegrees));
     }
 
-    /** The tests replace this with a pretend robot. */
     protected TunedRobot makeRobot() {
         return TunedRobot.create(hardwareMap);
     }
@@ -39,7 +34,6 @@ public abstract class StudentPath extends OpMode {
     private String source;
     private String battery;
     private String floor;
-    /** null while the robot is still driving. */
     private String result;
 
     @Override
@@ -104,7 +98,6 @@ public abstract class StudentPath extends OpMode {
         result = message;
     }
 
-    /** How far the path goes in each direction, as seen from the robot's start. */
     static String floor(Pose start, Path path) {
         double ahead = 0, behind = 0, left = 0, right = 0;
         double cos = Math.cos(start.heading());

@@ -17,14 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
-/**
- * Runs the official Pedro tuning steps from ForesightTuner.java and AutoOffsets.java without the web
- * page. It has to be in this package because those step classes are package-private. The math is
- * theirs. The order and the limits passed between steps copy ForesightTuner.run() (Quickstart
- * commit d06a187).
- *
- * Each step overrides waitForStart() because the guided tuner OpMode has already been started.
- */
+// Runs the official steps in ForesightTuner.java and AutoOffsets.java, without the web page.
+// The order and limits copy ForesightTuner.run() in Pedro-Pathing/Quickstart, commit d06a187.
 public final class OfficialSteps {
     private static final double DECELERATION_VELOCITY = 30;
 
@@ -103,7 +97,6 @@ public final class OfficialSteps {
         }
     }
 
-    /** Pod offsets from turning the robot by hand, with the same math as the official manual step. */
     public static Map<String, String> offsetsByHand(Pose position) {
         Vector2D offset = AutoOffsets.turnOffset(position);
         return results(Step.OFFSETS, Arrays.asList(offset.y(), offset.x()));
@@ -119,7 +112,6 @@ public final class OfficialSteps {
         return step;
     }
 
-    /** The keys of each Step are listed in the order the official step returns its numbers. */
     private static Map<String, String> results(Step step, List<Double> values) {
         if (values.size() < step.keys.length) throw new IllegalStateException("It stopped before it finished.");
         Map<String, String> results = new HashMap<>();

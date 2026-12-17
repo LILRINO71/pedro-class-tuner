@@ -3,10 +3,6 @@ package org.firstinspires.ftc.teamcode.pedroclass;
 import java.util.EnumSet;
 import java.util.Set;
 
-/**
- * Every tuning step, in order. The Foresight steps follow ForesightTuner.run() in the official
- * Quickstart. The last constructor arguments are the steps whose numbers this step uses.
- */
 public enum Step {
     MOTORS("Motor directions", false, 0,
             "Put the robot on a box so all 4 wheels are off the floor.",
@@ -72,7 +68,6 @@ public enum Step {
 
     public final String title;
     public final boolean hasDistance;
-    /** A moving step is stopped after this many seconds. */
     public final double timeoutSeconds;
     public final String where;
     public final String floor;
@@ -90,12 +85,10 @@ public enum Step {
         this.needs = needs;
     }
 
-    /** The official defaults: 48 in for the speed steps, 36 in for the braking steps. */
     public int defaultDistance() {
         return this == FORWARD_BRAKING || this == STRAFE_BRAKING ? 36 : 48;
     }
 
-    /** The first unfinished step this one needs, or null if it can run. */
     public Step missing(Tune tune) {
         for (Step need : needs) {
             Step earlier = need.missing(tune);
@@ -105,7 +98,6 @@ public enum Step {
         return null;
     }
 
-    /** Every later step that used this step's numbers. */
     public Set<Step> dependents() {
         Set<Step> found = EnumSet.noneOf(Step.class);
         for (Step step : values()) {

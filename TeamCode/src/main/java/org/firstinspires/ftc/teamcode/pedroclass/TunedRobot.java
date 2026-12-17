@@ -13,13 +13,10 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 import java.io.File;
 import java.util.Locale;
 
-/** Builds the follower from the saved tune, or from Constants.java if there is no usable saved tune. */
 public class TunedRobot {
     public static final double LOW_BATTERY = 12.0;
 
-    /** null when there is no tune at all. */
     public final Follower follower;
-    /** Says which tune is active and why. */
     public final String source;
 
     TunedRobot(Follower follower, String source) {
@@ -27,7 +24,6 @@ public class TunedRobot {
         this.source = source;
     }
 
-    /** On the Control Hub this is /sdcard/FIRST/pedro-tune */
     public static File folder() {
         return new File(AppUtil.FIRST_FOLDER, "pedro-tune");
     }
@@ -47,7 +43,6 @@ public class TunedRobot {
         return new TunedRobot(null, "NONE. " + reason + " Constants.java has no tune either.");
     }
 
-    /** null means the saved tune will be used. */
     static String whyNotSaved(Tune.Loaded saved, boolean useSavedTune) {
         if (!useSavedTune) return "USE_SAVED_TUNE is false in RobotSetup.java.";
         if (saved.status != Tune.Status.OK) return saved.message;

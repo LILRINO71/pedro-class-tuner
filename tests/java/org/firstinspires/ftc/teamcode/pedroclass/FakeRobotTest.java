@@ -168,6 +168,32 @@ public class FakeRobotTest {
         assertFalse(saved().done(Step.FORWARD_VELOCITY));
     }
 
+    @Test(timeout = 120_000) public void bStopsEveryStepThatMovesByItself() throws Exception {
+        saveThrough(Step.LINE_TEST);
+        String before = new String(java.nio.file.Files.readAllBytes(new File(temp.getRoot(), Tune.FILE).toPath()));
+        turnOn();
+        int tested = 0;
+        for (Step step : Step.values()) {
+            if (step.timeoutSeconds == 0 || step == Step.DRIVE_CHECK) continue;
+            station.await("> 15. ", 2);
+            for (int i = Step.LINE_TEST.ordinal(); i > step.ordinal(); i--) station.press('u');
+            startStep(step);
+            while (robot.motorsOff()) Thread.sleep(5);
+            Thread.sleep(300);
+            station.hold('b', true);
+            Thread.sleep(80);
+            assertTrue("B cuts the motors in " + step, robot.motorsOff());
+            station.await("You stopped it with B", 2);
+            station.hold('b', false);
+            Thread.sleep(80);
+            station.press('b');
+            tested++;
+        }
+        System.out.println("B stopped " + tested + " steps");
+        assertEquals(12, tested);
+        assertEquals(before, new String(java.nio.file.Files.readAllBytes(new File(temp.getRoot(), Tune.FILE).toPath())));
+    }
+
     @Test(timeout = 60_000) public void brokenPodStopsTheRobot() throws Exception {
         saveThrough(Step.HEADING_KP);
         robot.forwardPodScale = 0;

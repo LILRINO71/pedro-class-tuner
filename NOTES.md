@@ -16,7 +16,7 @@ Run `tools/check.sh` to build the kit in a clean Quickstart, run the tests and m
 2. Fill in `RobotSetup.java` and send the code over USB.
 3. Put the robot on a box. Do step 1. Let go of A and check that the wheel stops.
 4. Start step 1 again and press Stop while holding A. The wheel must stop.
-5. Put it on the floor. Do steps 2 to 4. In step 4, check that X, Y and heading go up as the screen says.
+5. Put it on the floor. Do steps 2 to 4. In step 4, check that X, Y and heading go up as the screen says. Then spin in place. X and Y should stay close to where they were. If they swing in a circle, redo step 3.
 6. Step 5 is the first one that moves by itself. Press B partway through. It must stop and save nothing. Then run it fully.
 7. Turn the robot off and on. Open Pedro Tuner. Steps 1 to 5 must still say DONE.
 8. Do the rest with one person on Stop. Steps 7, 8, 11 and 12 are the fast ones.

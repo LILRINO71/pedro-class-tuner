@@ -2,11 +2,11 @@
 
 Tune Pedro Pathing 3 from the Driver Station with a gamepad. The laptop only sends the code. Each student then drives their own path on the team's tune.
 
-Needs mecanum wheels, a goBILDA Pinpoint and the [official Pedro Quickstart](https://github.com/Pedro-Pathing/Quickstart) from December 16, 2026 or newer. **Not tried on a real robot yet. Keep a hand on Stop.**
+Needs mecanum wheels, a goBILDA Pinpoint and the [official Pedro 3 Quickstart](https://github.com/Pedro-Pathing/Quickstart). **Not tried on a real robot yet. Keep a hand on Stop.**
 
 ## Install (once per laptop)
 
-1. Copy the `TeamCode` folder from the zip onto the Quickstart's `TeamCode` folder. Choose merge. It only adds files.
+1. Copy the `TeamCode` folder from the zip onto the Quickstart's `TeamCode` folder. Choose merge. It only adds files. If your Quickstart was downloaded before December 16, 2026, also follow `if-it-does-not-build/README.md`.
 2. Open `TeamCode/.../teamcode/pedroclass/RobotSetup.java`. Set the robot name, the motor names and the Pinpoint name. They must match the robot configuration. Everyone on the team uses the same copy.
 3. Send the code to the robot over USB.
 

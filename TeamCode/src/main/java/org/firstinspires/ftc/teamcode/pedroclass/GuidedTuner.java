@@ -26,7 +26,7 @@ import java.util.Map;
 
 import static com.pedropathing.api.Paths.line;
 
-/** Tunes Pedro Pathing 3 from the Driver Station with gamepad 1. Nothing here needs changing. */
+// Nothing here needs changing. The settings are in RobotSetup.java.
 @TeleOp(name = "Pedro Tuner", group = "Pedro class")
 public class GuidedTuner extends LinearOpMode {
     private static final double SPIN_POWER = 0.3;
@@ -34,8 +34,6 @@ public class GuidedTuner extends LinearOpMode {
 
     private final int[] distances = new int[Step.values().length];
     private Tune tune;
-
-    // ---- The robot. The tests replace these with a pretend one. ----
 
     protected File folder() {
         return TunedRobot.folder();
@@ -57,17 +55,12 @@ public class GuidedTuner extends LinearOpMode {
         return String.valueOf(hardwareMap.get(GoBildaPinpointDriver.class, RobotSetup.PINPOINT).getDeviceStatus());
     }
 
-    /** Spins one motor with its direction set to FORWARD, like the official Mecanum tuner. */
     protected void spinMotor(int index, double power) {
         DcMotor motor = hardwareMap.get(DcMotor.class, motorNames()[index]);
         motor.setDirection(DcMotorSimple.Direction.FORWARD);
         motor.setPower(power);
     }
 
-    /**
-     * The official steps count on the SDK to cut the motors when their OpMode ends. This OpMode keeps
-     * running, so it writes 0 to every motor itself after each step.
-     */
     protected void cutPower(boolean brake) {
         for (String name : motorNames()) {
             DcMotor motor = hardwareMap.tryGet(DcMotor.class, name);
@@ -80,8 +73,6 @@ public class GuidedTuner extends LinearOpMode {
     private static String[] motorNames() {
         return new String[]{RobotSetup.FRONT_LEFT, RobotSetup.FRONT_RIGHT, RobotSetup.BACK_LEFT, RobotSetup.BACK_RIGHT};
     }
-
-    // ---- Screens ----
 
     @Override
     public void runOpMode() throws InterruptedException {
@@ -198,7 +189,6 @@ public class GuidedTuner extends LinearOpMode {
         }
     }
 
-    /** Explains the step and waits. Nothing moves before this returns 'a' or 'x'. */
     private char intro(Step step) {
         int shortest = step.defaultDistance() / 2;
         drainButtons();
@@ -256,7 +246,6 @@ public class GuidedTuner extends LinearOpMode {
         }
     }
 
-    /** Shows a message until one of the allowed buttons (or Stop) is pressed. */
     private char ask(String title, String detail, String buttons, char... allowed) {
         drainButtons();
         while (!isStopRequested()) {
@@ -283,14 +272,10 @@ public class GuidedTuner extends LinearOpMode {
         return ' ';
     }
 
-    /** Forgets old presses, so a press from the last screen can't start the next step. */
     private void drainButtons() {
         while (button() != ' ' && !isStopRequested()) idle();
     }
 
-    // ---- Steps ----
-
-    /** Returns the step's numbers, or null if the student went back. A failed step throws. */
     private Map<String, String> run(Step step, char choice) throws InterruptedException {
         if (step == Step.MOTORS) return motors();
         if (step == Step.PODS) return pods();
@@ -304,7 +289,6 @@ public class GuidedTuner extends LinearOpMode {
                 .run(step, tune, distances[step.ordinal()]);
     }
 
-    /** Stops the step on B, on Stop, and when its time runs out. */
     private SafeDrive safeDrive(Step step) {
         ElapsedTime timer = new ElapsedTime();
         boolean[] driving = {false};
@@ -357,7 +341,6 @@ public class GuidedTuner extends LinearOpMode {
         return results;
     }
 
-    /** The same test as the official PinpointForwardDirection and PinpointStrafeDirection. */
     private Map<String, String> pods() {
         Pose forward = push(false, "Push the robot FORWARD about 12 inches, then press A.");
         if (forward == null) return null;
@@ -383,7 +366,6 @@ public class GuidedTuner extends LinearOpMode {
         return turned == null ? null : OfficialSteps.offsetsByHand(turned);
     }
 
-    /** Shows the position while the robot is moved by hand. Returns null if B was pressed. */
     private Pose push(boolean useDirections, String instruction) {
         cutPower(false);
         holdStill("Getting the Pinpoint ready...");
@@ -434,7 +416,6 @@ public class GuidedTuner extends LinearOpMode {
         while (!isStopRequested()) {
             localizer.update();
             Pose pose = localizer.pose();
-            // In order, because the numbers only match the sticks until the robot turns.
             forward |= pose.x() > 12;
             left |= forward && pose.y() > 12;
             turn |= left && signedDegrees(pose) > 60;

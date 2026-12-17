@@ -22,7 +22,6 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.zip.CRC32;
 
-/** One robot's tune: the numbers, the file they are saved in, and the Java code for them. */
 public class Tune {
     public static final String FILE = "tune.txt";
     public static final String BACKUP = "tune-backup.txt";
@@ -52,12 +51,10 @@ public class Tune {
         return values.keySet().containsAll(Arrays.asList(step.keys));
     }
 
-    /** True when every number the follower needs is here. The last step only tests the tune. */
     public boolean complete() {
         return Step.LINE_TEST.missing(this) == null;
     }
 
-    /** Stores a finished step. If its numbers changed, the steps that used the old ones are cleared. */
     public void finish(Step step, Map<String, String> results) {
         boolean changed = false;
         for (String key : step.keys) {
@@ -73,7 +70,6 @@ public class Tune {
         for (String key : step.keys) values.put(key, results.get(key));
     }
 
-    /** Returns null if the value can be used. The limits are the ones ForesightTuner.run() checks. */
     static String problem(String key, String value) {
         if (value == null) return key + " is missing.";
         if (key.endsWith("Direction")) {
@@ -102,8 +98,6 @@ public class Tune {
         return null;
     }
 
-    // ---- Saving and loading ----
-
     public enum Status { OK, NONE, DAMAGED, OTHER_ROBOT }
 
     public static class Loaded {
@@ -123,14 +117,12 @@ public class Tune {
         File file = new File(folder, FILE);
         File temp = new File(folder, FILE + ".tmp");
         write(temp, toText());
-        // Only a file that still reads correctly may replace the backup.
         if (read(file) != null) replace(file, new File(folder, BACKUP));
         replace(temp, file);
         if (complete()) write(new File(folder, JAVA_FILE), toJava());
         else new File(folder, JAVA_FILE).delete();
     }
 
-    /** Reads tune.txt, or the backup if tune.txt is missing or damaged. */
     public static Loaded load(File folder, String robot) {
         File file = new File(folder, FILE);
         File backup = new File(folder, BACKUP);
@@ -152,7 +144,6 @@ public class Tune {
         return new Loaded(Status.OK, message, tune);
     }
 
-    /** Renames the saved files, so a student can still get the last tune back. */
     public static void setAside(File folder) throws IOException {
         for (String name : new String[]{FILE, BACKUP}) {
             File file = new File(folder, name);
@@ -169,7 +160,6 @@ public class Tune {
         return text + "check=" + check(text.toString()) + "\n";
     }
 
-    /** Returns null if the file is missing, cut short, edited, or holds a number that can't be used. */
     private static Tune read(File file) {
         try (InputStream in = new FileInputStream(file)) {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -212,12 +202,9 @@ public class Tune {
 
     private static void replace(File from, File to) throws IOException {
         if (from.renameTo(to)) return;
-        // Windows can't rename onto an existing file. Android can, so only the PC tests need this.
         to.delete();
         if (!from.renameTo(to)) throw new IOException("Could not write " + to);
     }
-
-    // ---- Using the numbers ----
 
     public MecanumConfig mecanumConfig() {
         return new MecanumConfig(c -> {
@@ -233,7 +220,6 @@ public class Tune {
         });
     }
 
-    /** The steps that measure the pods need them without the old directions or offsets. */
     public PinpointConfig pinpointConfig(boolean useDirections, boolean useOffsets) {
         return new PinpointConfig(c -> {
             c.name.set(RobotSetup.PINPOINT);
@@ -264,7 +250,6 @@ public class Tune {
         });
     }
 
-    /** A full Constants.java. The config code matches what the official tuners print. */
     public String toJava() {
         return "package org.firstinspires.ftc.teamcode.pedro;\n\n"
                 + "import com.pedropathing.algorithm.Foresight;\n"
