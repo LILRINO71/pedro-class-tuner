@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.pedroclass;
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.revhub.drivetrains.Mecanum;
-import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.OpModeManagerImpl;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -48,7 +47,7 @@ public class TunedRobot {
         String reason = whyNotSaved(saved, RobotSetup.USE_SAVED_TUNE);
         if (reason == null) {
             Follower follower = new SafeFollower(
-                    new PinpointLocalizer(hardwareMap, saved.tune.pinpointConfig(saved.tune.get("pinpointName"), true, true)),
+                    SafeLocalizer.pinpoint(hardwareMap, saved.tune.pinpointConfig(saved.tune.get("pinpointName"), true, true)),
                     new Mecanum(hardwareMap, saved.tune.mecanumConfig()),
                     new Foresight(saved.tune.foresightConfig()), screen);
             return new TunedRobot(follower, "SAVED ON THIS ROBOT (" + saved.tune.robot + "). " + saved.message);

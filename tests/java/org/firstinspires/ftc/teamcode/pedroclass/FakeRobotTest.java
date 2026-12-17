@@ -183,6 +183,42 @@ public class FakeRobotTest {
         assertTrue(robot.motorsOff());
     }
 
+    @Test(timeout = 60_000) public void unpluggedPinpointStopsTheRobot() throws Exception {
+        saveThrough(Step.HEADING_KP);
+        turnOn();
+        startStep(Step.FORWARD_VELOCITY);
+        while (robot.motorsOff()) Thread.sleep(5);
+        Thread.sleep(200);
+        robot.podsUnplugged = true;
+        long start = System.nanoTime();
+        while (!robot.motorsOff()) Thread.sleep(5);
+        assertTrue("stops in under a second", System.nanoTime() - start < 1_000_000_000L);
+        station.await("The Pinpoint stopped answering", 2);
+        assertFalse(saved().done(Step.FORWARD_VELOCITY));
+    }
+
+    @Test(timeout = 200_000) public void shortPinpointDropoutsDoNotSpoilForwardBraking() throws Exception {
+        saveThrough(Step.FORWARD_DECELERATION);
+        Tune tune = saved();
+        java.util.Map<String, String> heading = new java.util.HashMap<>();
+        heading.put("headingLinear", "0.2");
+        heading.put("headingQuadratic", "0.0");
+        tune.finish(Step.HEADING_BRAKING, heading);
+        tune.finish(Step.HEADING_KP, java.util.Collections.singletonMap("headingKP", "3.6"));
+        tune.save(temp.getRoot());
+        turnOn();
+        startStep(Step.FORWARD_BRAKING);
+        while (robot.motorsOff()) Thread.sleep(5);
+        for (int i = 0; !saved().done(Step.FORWARD_BRAKING); i++) {
+            assertFalse(station.screen, station.screen.contains("did not finish"));
+            robot.podsUnplugged = true;
+            Thread.sleep(15);
+            robot.podsUnplugged = false;
+            Thread.sleep(150 + i % 7 * 20);
+        }
+        near("forwardLinear", FakeRobot.MOTOR_TAU, 0.05);
+    }
+
     @Test(timeout = 60_000) public void offsetsByHandMatchTheRobot() throws Exception {
         saveThrough(Step.PODS);
         turnOn();

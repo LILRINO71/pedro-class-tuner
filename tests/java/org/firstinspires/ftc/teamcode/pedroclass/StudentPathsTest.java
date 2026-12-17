@@ -57,7 +57,7 @@ public class StudentPathsTest {
     }
 
     /** About what the tuner finds for the pretend robot. */
-    private static Tune goodTune() {
+    static Tune goodTune() {
         Tune tune = new Tune("Robot 2");
         String[] numbers = {"headingLinear", "0.2", "headingQuadratic", "0.0", "headingKP", "3.6", "forwardVelocity", "60",
                 "strafeVelocity", "45", "forwardLinear", "0.2", "forwardQuadratic", "0.0", "strafeLinear", "0.2",

@@ -2,7 +2,7 @@
 
 A complete Android Studio project for the class robots. It finds the motors, tunes Pedro Pathing 3 from the Driver Station, saves the tune on the robot, and turns every student's Visualizer path into its own Autonomous. Nobody writes code.
 
-Needs mecanum wheels, a goBILDA Pinpoint with 4-bar pods, and a robot configuration on the Control Hub. **Not tried on a real robot yet. Keep a hand on Stop.**
+Needs mecanum wheels, a goBILDA Pinpoint with 4-bar pods, and a robot configuration on the Control Hub. **Most tuning steps have run on a real robot. Forward braking, the line test and paths have not finished on one yet. Keep a hand on Stop.**
 
 **Who does what**
 
@@ -31,6 +31,10 @@ Use a full battery, gamepad 1 and a clear floor about 12 ft long and 8 ft wide. 
 5. **B** or **Stop** stops the robot at any time. Finished steps are saved. Press Play again later and it carries on from there.
 
 At the end it drives a line and back to check the tune. After that, the TeleOp **Drive** drives the robot with the sticks.
+
+### Test the paths
+
+After the tune is complete, pick the TeleOp **Path Test**. Mark the robot's spot with tape and clear 5 ft ahead, 5 ft to the left and 3 ft on the other sides. Press Init, hold the robot still, press Play, then A. It drives forward, slides left, curves back while turning, and ends where it started. The screen says GOOD or BAD for each path. Also look at the tape: if the screen says GOOD but the robot is not on its spot, the pods or their offsets are wrong. B or Stop stops it.
 
 ## 3. Student: make your path
 
@@ -75,6 +79,7 @@ The official page sends its numbers only after the last step. If the connection 
 | "NO TUNE YET" | Finish Pedro Tuner on this robot. |
 | A motor is missing from the list | Add it to the robot configuration on the Driver Station. |
 | "The robot configuration has no goBILDA Pinpoint" | Add it to the configuration on its I2C port. |
+| "The Pinpoint stopped answering" | Its cable dropped out. Push in both ends of the I2C cable and both pod cables. Keep them away from the motor wires and tape them down. Swap the cable if it happens again. |
 | "robot isn't moving, check motors and localizer" | A pod is off the floor or unplugged, or the battery is low. |
 | "More than 18 in off the path" | The robot slipped, hit something, or the tune is bad. Check the start position and the battery. |
 | The motors or the configuration changed | In Pedro Tuner, press B, pick step 1 and do it again. |

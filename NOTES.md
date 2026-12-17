@@ -2,7 +2,9 @@
 
 ## Status
 
-It has not run on a real robot. The app builds, and the tests run the real OpModes against a pretend robot. A pretend robot has no wheel slip, no uneven floor and no loose cables. These were not seen on real hardware either:
+First real run: December 17, 2026. Pedro Tuner saved every step except Forward braking (9) and the line test (15). The robot's log shows the Pinpoint's I2C connection failing in the middle of step 9 (`I2C_TIMEOUT_SDA_STUCK`) and once more a minute later. The SDK returns zeros for a failed read, which looked like a robot that jumped to 0, 0 and stopped. `SafeLocalizer` now keeps the last good position for up to 0.3 s and then stops the robot. Every failed step also writes its reason to the robot's log: `adb logcat -d | grep PedroClass`.
+
+The app builds, and the tests run the real OpModes against a pretend robot. A pretend robot has no wheel slip and no uneven floor. These were not seen on real hardware either:
 
 - The student Autos showing up in the Driver Station list. The tests only check that each file becomes its own class with its own name.
 - The tune surviving a new upload. The SDK source says the `FIRST` folder is "non-volatile storage" and keeps the robot configurations there.

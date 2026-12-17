@@ -50,7 +50,11 @@ public class SafeFollower extends Follower {
 
     @Override
     public void update(double deltaTime) {
-        super.update(deltaTime);
+        try {
+            super.update(deltaTime);
+        } catch (IllegalStateException e) {
+            fail(e.getMessage());
+        }
         Pose pose = pose();
         if (Double.isNaN(pose.x() + pose.y() + pose.heading())) fail("The Pinpoint stopped sending a position.");
         if (!following()) return;

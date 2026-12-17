@@ -43,6 +43,9 @@ class FakeRobot {
     volatile double volts = 13.0;
     /** Simulates a wheel that slips or a bad cable: multiplies the forward pod reading. */
     volatile double forwardPodScale = 1;
+    /** Simulates a loose I2C cable: while this is true every read gives zeros, like the FTC SDK does. */
+    volatile boolean podsUnplugged;
+    private volatile boolean lastReadFailed;
     double vx, vy, omega, heading;
     private long last = System.nanoTime();
     private FakePods pods;
@@ -124,7 +127,7 @@ class FakeRobot {
 
     Localizer pods(boolean xReversed, boolean yReversed, double xOffset, double yOffset) {
         pods = new FakePods(xReversed, yReversed, xOffset, yOffset);
-        return pods;
+        return new SafeLocalizer(pods, () -> lastReadFailed ? "NOT_READY" : null);
     }
 
     /** What a Pinpoint would report with these settings. */
@@ -175,6 +178,11 @@ class FakeRobot {
             }
             synchronized (FakeRobot.this) {
                 advance();
+                lastReadFailed = podsUnplugged;
+                if (lastReadFailed) {
+                    state = MotionState.zero();
+                    return;
+                }
                 double f = xSign * vx * forwardPodScale - omega * xError;
                 double l = ySign * vy + omega * yError;
                 state = MotionState.ofVelocity(new Pose(x, y, h), new Velocity(

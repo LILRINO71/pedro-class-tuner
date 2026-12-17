@@ -8,13 +8,13 @@ import com.pedropathing.localization.Localizer;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.pedropathing.revhub.drivetrains.Mecanum;
-import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.RobotLog;
 
 import org.firstinspires.ftc.teamcode.pedro.procedures.OfficialSteps;
 
@@ -62,7 +62,7 @@ public class GuidedTuner extends LinearOpMode {
     }
 
     protected Localizer makeLocalizer(boolean useDirections, boolean useOffsets) {
-        return new PinpointLocalizer(hardwareMap, tune.pinpointConfig(pinpointName(), useDirections, useOffsets));
+        return SafeLocalizer.pinpoint(hardwareMap, tune.pinpointConfig(pinpointName(), useDirections, useOffsets));
     }
 
     protected String pinpointStatus() {
@@ -236,6 +236,7 @@ public class GuidedTuner extends LinearOpMode {
                 StringBuilder numbers = new StringBuilder(step.title + ": DONE AND SAVED");
                 for (String key : step.keys) numbers.append("\n   ").append(key).append(" = ").append(tune.get(key));
                 lastResult = numbers.toString();
+                RobotLog.ii("PedroClass", lastResult);
                 if (tune.done(Step.LINE_TEST)) return;
                 previous = step;
                 step = firstUnfinished();
@@ -243,6 +244,7 @@ public class GuidedTuner extends LinearOpMode {
             } catch (RuntimeException e) {
                 if (isStopRequested()) return;
                 problem = e.getMessage() == null ? e.toString() : e.getMessage();
+                RobotLog.ee("PedroClass", e, step.title + " did not finish: " + problem);
             } finally {
                 cutPower(true);
             }
